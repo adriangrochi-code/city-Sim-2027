@@ -201,9 +201,28 @@ UI muestra las 7 barras; el detalle sigue en los paneles actuales.
 
 ## 7. Mediciones
 
-Ver la sección «Estilo Maqueta» de `docs/HOJA_DE_RUTA.md` y el informe de la fase 1 (banco de
-vistas `motor --bench` y banco del juego `MOTOR_BANCO_JUEGO=1`, con `MOTOR_ESTILO=realista` y
-`maqueta`). Capturas: `docs/capturas/maqueta-*.jpg`.
+Lavapipe (render por CPU, 4 núcleos) en una máquina compartida con otros trabajos (carga 15–30):
+los números absolutos no dicen nada y el ruido es grande; valen las proporciones.
+
+| Banco del juego (150 cuadros, mediana) | Realista | Maqueta |
+|---|---|---|
+| Calle (30 m): trabajo del hilo principal | 6,9 ms | 2,9 ms |
+| Calle: GPU (marcas de tiempo; sin desenfoque a esa altura) | 3010 ms | 3092 ms (+2,7 %) |
+| Media altura (260 m): trabajo del hilo principal | 15,1 ms | 14,1 ms |
+| Media altura: GPU (con desenfoque al ~60 %) | 2836 ms | 2380 ms (ruido) |
+
+El hilo principal no cambia (el estilo no agrega trabajo por cuadro en la CPU). La GPU queda dentro
+del ruido; el costo esperado en una placa real es una pasada de pantalla de 13 lecturas (el
+desenfoque) y unas decenas de instrucciones por píxel.
+
+**Determinismo.** Con el estilo fijo la imagen solo depende de la escena: las vistas de noche del
+recorrido `MOTOR_ESTILO_CAPTURAS=1` salieron idénticas byte a byte en dos corridas, con los dos
+estilos. Las de día difieren entre corridas **igual con Realista que con Maqueta** (14–100 % de los
+píxeles en ambas): el reloj del día y del agua sigue avanzando mientras el recorrido espera el
+streaming, y con la máquina cargada esa espera cambia. Lo mismo pasa con el texto de
+`--demo-ciudad` completo desde «crecer 60 meses» (el estado de la partida depende de cuántos
+cuadros pasaron esperando); hasta ahí es idéntico entre los dos estilos, y el recorrido corto
+(sin esperas antes de crecer) imprime lo mismo en todas las corridas.
 
 ## 8. Riesgos
 

@@ -82,6 +82,36 @@ El paso clave: dejar de depender del prototipo y jugar directamente sobre los v�
 
 - [ ] Inmigración, ferrocarril, tranvías, electricidad y el puerto moderno — **jugable en el motor** (v0.12.x): paso desde la Ciudad Nueva con requisitos (3.000 habitantes, teatro, ensanche y la llegada del ferrocarril: 1867–1869 en el modo fiel), la decisión de la concesión o la línea propia, resumen y crónica; llegadas de la época 3 con oleadas y el hotel de inmigrantes; conventillos cuando falta vivienda (con inspección); alumbrado eléctrico; tranvías a caballo y eléctricos por la red de calles que suben el valor del suelo; estación, puerto moderno y fábricas; recorrido `MOTOR_EPOCA3=1 --demo-ciudad` (ver [epocas/03-inmigracion.md](epocas/03-inmigracion.md) §14). Faltan: coches de tranvía y trenes como agentes, el puerto por fases, escuela pública, bomberos y policía, frigoríficos, acontecimientos (huelga, gripe, exposición, crac) y la transición a la época 4
 
+## Estilo «Maqueta»: estilizado pero fiel
+
+Pedido del jugador: que se sienta más como un constructor acogedor del género de Nova Roma o
+Kingdoms and Castles (inspiración de género y sensación; no se copia arte, nombres ni interfaz), sin
+dejar de ser Montevideo real. Diseño completo en
+[sistemas/estilo-maqueta.md](sistemas/estilo-maqueta.md).
+
+- [x] **Fase 1 · Visual** (v0.13.2-dev): opción «Estilo visual: Maqueta / Realista» (Maqueta por
+  omisión; Realista = el aspecto de antes, mismos píxeles) y «Desenfoque de maqueta». Paleta más
+  limpia y clara ajustada al subirla a la GPU (sin tocar `palette.rs`), luz cálida y más luz del
+  cielo en la sombra, gradación suave, oclusión de contacto (por vértice y SSAO de cerca), menos
+  ruido por vóxel y detalle fino solo de cerca, copas legibles, espuma en la orilla del río (que
+  sigue color león), cúmulos y desenfoque de maqueta con la cámara alta (lo apaga el auto-ajuste
+  en el piso). Capturas `docs/capturas/maqueta-0*.jpg` (izquierda Realista, derecha Maqueta).
+  Banco del juego (`MOTOR_BANCO_JUEGO=1`, 150 cuadros, lavapipe con la máquina compartida: carga
+  15–30, mucho ruido), mediana Realista → Maqueta: trabajo del hilo principal 6,9 → 2,9 ms (calle) y
+  15,1 → 14,1 ms (media altura); GPU 3010 → 3092 ms (+2,7 %, calle, sin desenfoque) y 2836 → 2380 ms
+  (media altura, con desenfoque: dentro del ruido). La paleta y la luz se hacen en la CPU al cambiar
+  de estilo; la gradación, unas instrucciones por píxel; lo caro (SSAO de cerca, desenfoque) va con
+  perillas
+- [ ] **Fase 2 · Interfaz**: barra de construcción abajo con íconos por categoría, fichas visuales
+  (íconos y barras; el texto largo plegado en «Historia y fuentes»), indicadores flotantes sobre los
+  edificios (falta trabajo, agua, camino; incendio, epidemia), un panel por vez
+- [ ] **Fase 3 · Jugabilidad**: edificios sueltos fuera del ejido con senderos que se trazan solos
+  hasta la red (el damero de la ciudad se queda), siete necesidades legibles (comida, agua,
+  vivienda, fe, seguridad, salud, trabajo) derivadas de la simulación sin cambiarla, dificultad
+  Tranquila / Normal / Histórica
+- [ ] **Fase 4 · Ritmo y pulido**: 3 a 5 hitos históricos por época a la vista, estaciones
+  visibles, sombra de las nubes, íconos de los edificios hechos con sus propios vóxeles
+
 ## Más adelante
 
 - [ ] Ecosistemas: corregir la base de 1750 fuera de Colonia con planos de agrimensura y relatos (atlas, fase C); ubicar el núcleo de yatay de Santo Domingo y los palmares desaparecidos de Mujica y Porrúa; MapBiomas por píxel para 1985–2025; que el terreno de la ciudad siga los períodos (hoy usa siempre la base)
