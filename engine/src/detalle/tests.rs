@@ -24,8 +24,10 @@ fn los_modelos_son_validos() {
                 assert!(c.a[e] < c.b[e], "{}: caja vacía {:?}", m.nombre, c);
                 assert!(c.a[e] >= m.min[e] && c.b[e] <= m.max[e]);
             }
-            // Nada más grande que una carreta (8 m) ni que un farol de gas (4 m de alto).
-            assert!((m.max[2] - m.min[2]) as f32 * VOX < 8.0 && (m.max[1] - m.min[1]) as f32 * VOX < 4.0, "{}", m.nombre);
+            // Nada más grande que una carreta (8 m) ni que un farol de gas (4 m de alto); el
+            // ómnibus de la época 4 mide 10 m. // [epoca4]
+            let largo = if m.nombre == "ómnibus" { 11.0 } else { 8.0 };
+            assert!((m.max[2] - m.min[2]) as f32 * VOX < largo && (m.max[1] - m.min[1]) as f32 * VOX < 4.0, "{}", m.nombre);
         }
         // Las partes que se mueven tienen su pivote dentro (o cerca) del modelo (salvo lo que
         // se lleva en la mano, que gira con el hombro de la persona). [ia]

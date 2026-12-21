@@ -14,7 +14,7 @@ use glam::Vec2;
 const C: Vec2 = Vec2::new(13500.0, 16300.0);
 
 /// Ciudad fundada con un damero de 5 × 5 manzanas, zonificada y crecida dos años.
-fn ciudad(t: &TerrainGen) -> City {
+pub(super) fn ciudad(t: &TerrainGen) -> City { // [epoca4] pub(super)
     let mut city = City::default();
     city.money = 2_000_000;
     city.found_plaza(t, C, 0.0).unwrap();
@@ -383,7 +383,7 @@ fn transicion_a_la_epoca3_con_el_ferrocarril() {
     // La población sigue en la época de la ciudad y no hay otra época jugable.
     city.fast_forward(&t, 2);
     assert_eq!(city.poblacion.epoca, Epoca::Inmigracion);
-    assert!(city.epoca_siguiente().is_none());
+    assert_eq!(city.epoca_siguiente(), Some(Epoca::ArtDeco)); // [epoca4]
     assert!(city.pasar_epoca3(&t, Ferrocarril::Propio, true).is_err());
 }
 

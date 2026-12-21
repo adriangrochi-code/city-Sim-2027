@@ -137,10 +137,13 @@ impl City {
         self.trazar_rambla(t);
         let n = self.epoca.rambla.tramos.len();
         let aviso = format!(
-            "Comienza la época «{}»: edificios de renta art déco, chalets y casas racionalistas, cines, garajes y estaciones de servicio; llegan los autos y los ómnibus. La rambla se trazó en {} tramos ({:.1} km): se construyen de a uno desde el panel de la época",
+            "Comienza la época «{}»: edificios de renta art déco, chalets y casas racionalistas, cines, garajes y estaciones de servicio; llegan los autos y los ómnibus. {}",
             Epoca::ArtDeco.nombre(),
-            n,
-            self.epoca.rambla.largo() / 1000.0
+            match n {
+                0 => "No hay costa libre para la rambla".to_string(),
+                1 => format!("La rambla se trazó en un tramo ({:.1} km): se construye desde el panel de la época", self.epoca.rambla.largo() / 1000.0),
+                _ => format!("La rambla se trazó en {n} tramos ({:.1} km): se construyen de a uno desde el panel de la época", self.epoca.rambla.largo() / 1000.0),
+            }
         );
         self.poblacion.anotar(self.month as i32, format!("Fin de la época de la inmigración. {}", aviso));
         Ok((Edits::default(), aviso))

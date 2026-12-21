@@ -33,6 +33,8 @@ pub mod rehabilitar;
 pub mod tranvias; // [epoca3]
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_epoca4; // [epoca4]
 
 use super::poblacion::Epoca;
 use super::{City, START_YEAR};

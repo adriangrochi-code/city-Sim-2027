@@ -37,6 +37,8 @@ pub const LARGO_TRAMO: f32 = 350.0;
 pub const COSTO_TRAMO: i64 = 35_000;
 pub const MESES_TRAMO: u32 = 10;
 /// Largo máximo del trazado (seis tramos) [E].
+/// Distancia mínima del arranque de la rambla al muelle y al puerto moderno (m) [E].
+pub const LEJOS_PUERTO: f32 = 300.0;
 pub const LARGO_MAXIMO: f32 = 6.0 * LARGO_TRAMO;
 /// Ancho de la calzada (la calle empedrada de la red).
 const ANCHO_CALZADA: f32 = 10.4;
@@ -86,15 +88,43 @@ impl Rambla {
     }
     /// Puntos de un tramo (sub-polilínea del trazado).
     pub fn puntos_tramo(&self, i: usize) -> Vec<Vec2> {
-        let pts = self.puntos();
-        let l = super::super::roads::polyline_length(&pts).max(1e-3);
         let tr = &self.tramos[i];
-        super::super::roads::sub_polyline(&pts, tr.desde / l, tr.hasta / l)
+        sub_largo(&self.puntos(), tr.desde, tr.hasta)
     }
     /// Metros de rambla abiertos.
     pub fn metros_hechos(&self) -> f32 {
         self.tramos.iter().filter(|t| t.hecho).map(|t| t.hasta - t.desde).sum()
     }
+}
+
+/// El punto a `s` m a lo largo de una polilínea.
+pub fn en_largo(pts: &[Vec2], s: f32) -> Vec2 {
+    let mut acc = 0.0;
+    for w in pts.windows(2) {
+        let l = w[0].distance(w[1]);
+        if acc + l >= s {
+            return w[0].lerp(w[1], ((s - acc) / l.max(1e-6)).clamp(0.0, 1.0));
+        }
+        acc += l;
+    }
+    pts.last().copied().unwrap_or_default()
+}
+
+/// La parte de una polilínea entre `s0` y `s1` m.
+pub fn sub_largo(pts: &[Vec2], s0: f32, s1: f32) -> Vec<Vec2> {
+    if pts.len() < 2 {
+        return Vec::new();
+    }
+    let mut out = vec![en_largo(pts, s0)];
+    let mut acc = 0.0;
+    for w in pts.windows(2) {
+        acc += w[0].distance(w[1]);
+        if acc > s0 + 0.05 && acc < s1 - 0.05 {
+            out.push(w[1]);
+        }
+    }
+    out.push(en_largo(pts, s1));
+    out
 }
 
 /// Muestras cada `paso` m de una polilínea, con la dirección.
@@ -121,104 +151,138 @@ fn muestras(pts: &[Vec2], paso: f32) -> Vec<(Vec2, Vec2)> {
     out
 }
 
-/// Gradiente (normalizado) de la distancia al agua: apunta tierra adentro.
-fn gradiente(t: &TerrainGen, p: Vec2) -> Vec2 {
-    let h = 4.0;
-    let gx = t.sea_distance(p.x + h, p.y) - t.sea_distance(p.x - h, p.y);
-    let gz = t.sea_distance(p.x, p.y + h) - t.sea_distance(p.x, p.y - h);
-    Vec2::new(gx, gz).normalize_or_zero()
+/// ¿Es río o bahía (no un arroyo ni una laguna)? El agua bajo el nivel del mar.
+fn mar(t: &TerrainGen, p: Vec2) -> bool {
+    t.height(p.x, p.y) < 0.5
 }
 
-/// Lleva `p` a la isolínea de `DISTANCIA_COSTA` m del agua (unos pasos de Newton).
-fn a_la_costa(t: &TerrainGen, mut p: Vec2) -> Vec2 {
-    for _ in 0..6 {
-        let g = gradiente(t, p);
-        if g == Vec2::ZERO {
-            break;
-        }
-        let err = DISTANCIA_COSTA - t.sea_distance(p.x, p.y);
-        if err.abs() < 0.5 {
-            break;
-        }
-        p += g * err.clamp(-12.0, 12.0);
-    }
-    p
-}
-
-/// Traza la rambla siguiendo la costa desde el punto más cercano a la plaza. `libre` dice si
-/// un punto se puede pisar (no es plaza, servicio ni muelle). Devuelve el eje ya suavizado.
-pub fn trazar(t: &TerrainGen, plaza: Vec2, libre: &dyn Fn(Vec2) -> bool) -> Vec<Vec2> {
-    // Comienzo: el punto de la costa más cercano a la plaza (anillos de 60 m en 32 rumbos).
-    let mut inicio = None;
-    'buscar: for k in 1..40 {
-        let r = k as f32 * 60.0;
-        let mut mejor: Option<(f32, Vec2)> = None;
-        for j in 0..64 {
-            let a = j as f32 / 64.0 * std::f32::consts::TAU;
-            let q = plaza + Vec2::new(a.cos(), a.sin()) * r;
-            let sd = t.sea_distance(q.x, q.y);
-            if (DISTANCIA_COSTA * 0.5..DISTANCIA_COSTA * 3.0).contains(&sd) {
-                let q = a_la_costa(t, q);
-                if t.height(q.x, q.y) > 0.8 && libre(q) {
-                    let d = q.distance(plaza);
-                    if mejor.is_none_or(|m| d < m.0) {
-                        mejor = Some((d, q));
-                    }
-                }
+/// La orilla sobre la recta que pasa por `p` con la normal `n` hacia el agua: el primer punto
+/// de agua desde 80 m tierra adentro (paso de 1 m, hasta 160 m).
+fn orilla(t: &TerrainGen, p: Vec2, n: Vec2) -> Option<Vec2> {
+    let mut k = -80.0;
+    let mut tierra = false;
+    while k < 80.0 {
+        let q = p + n * k;
+        if mar(t, q) {
+            if tierra {
+                return Some(q);
             }
+        } else {
+            tierra = true;
         }
-        if let Some((_, q)) = mejor {
-            inicio = Some(q);
-            break 'buscar;
-        }
+        k += 1.0;
     }
-    let Some(p0) = inicio else { return Vec::new() };
-    let paso = 8.0;
-    let seguir = |sentido: f32| -> Vec<Vec2> {
-        let mut out = Vec::new();
-        let mut p = p0;
-        let mut dir_prev: Option<Vec2> = None;
-        let mut largo = 0.0;
-        while largo < LARGO_MAXIMO * 0.5 {
-            let g = gradiente(t, p);
-            if g == Vec2::ZERO {
+    None
+}
+
+/// Traza la rambla siguiendo la orilla del río a [`DISTANCIA_COSTA`] m tierra adentro, desde el
+/// punto de la costa más cercano a la plaza hacia los dos lados. `libre` dice si un punto se
+/// puede pisar (no es plaza, servicio ni muelle): de la traza queda el tramo libre más largo
+/// (y cercano a la plaza). La rambla no arranca a menos de [`LEJOS_PUERTO`] m de los puntos de
+/// `evitar` (el muelle y el puerto: la bahía es del puerto; la rambla mira al río abierto).
+/// Devuelve el eje ya suavizado (vacío si no hay costa).
+pub fn trazar(t: &TerrainGen, plaza: Vec2, libre: &dyn Fn(Vec2) -> bool, evitar: &[Vec2]) -> Vec<Vec2> {
+    // Las orillas que se ven desde la plaza (64 rumbos, cada 8 m, hasta 2,5 km) lejos del
+    // puerto; de cada una de las 12 más cercanas sale una traza y queda la mejor.
+    let mut arranques: Vec<(f32, Vec2, Vec2)> = Vec::new();
+    for j in 0..64 {
+        let r = Vec2::from_angle(j as f32 / 64.0 * std::f32::consts::TAU);
+        let mut d = 8.0;
+        while d < 2500.0 {
+            let q = plaza + r * d;
+            if mar(t, q) {
+                let eje = q - r * DISTANCIA_COSTA;
+                if !t.is_water(eje.x, eje.y) && evitar.iter().all(|e| e.distance(q) > LEJOS_PUERTO) {
+                    arranques.push((d, q, r));
+                }
                 break;
             }
-            let mut d = Vec2::new(-g.y, g.x) * sentido;
-            if let Some(dp) = dir_prev {
-                if d.dot(dp) < 0.0 {
-                    d = -d;
-                }
-                // Curva demasiado cerrada (una punta, la boca de un arroyo): ahí termina.
-                if d.dot(dp) < 0.9 {
+            d += 8.0;
+        }
+    }
+    arranques.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut mejor: Option<(f32, Vec<Vec2>)> = None;
+    for &(_, s0, r0) in arranques.iter().take(12) {
+        if let Some((nota, pts)) = trazar_desde(t, plaza, s0, r0, libre) {
+            if mejor.as_ref().is_none_or(|m| nota > m.0) {
+                mejor = Some((nota, pts));
+            }
+        }
+    }
+    mejor.map(|m| m.1).unwrap_or_default()
+}
+
+/// Una traza desde la orilla `s0` (a la que se llegó desde la plaza con el rumbo `r0`): el
+/// tramo libre mejor puntuado y su nota (largo menos distancia a la plaza).
+fn trazar_desde(t: &TerrainGen, plaza: Vec2, s0: Vec2, r0: Vec2, libre: &dyn Fn(Vec2) -> bool) -> Option<(f32, Vec<Vec2>)> {
+    // Normal hacia el agua: la de la orilla misma (dos sondeos a los costados).
+    let n0 = {
+        let tg = Vec2::new(-r0.y, r0.x);
+        match (orilla(t, s0 + tg * 6.0, r0), orilla(t, s0 - tg * 6.0, r0)) {
+            (Some(a), Some(b)) => {
+                let d = (a - b).normalize_or(tg);
+                let n = Vec2::new(-d.y, d.x);
+                if n.dot(r0) > 0.0 { n } else { -n }
+            }
+            _ => r0,
+        }
+    };
+    // Paso de 20 m: la orilla del mapa real es un escalonado de la grilla de alturas, y con
+    // pasos cortos cada escalón parece un giro.
+    let paso = 20.0;
+    let seguir = |sentido: f32| -> Vec<Vec2> {
+        let mut out: Vec<Vec2> = Vec::new();
+        let mut orillas: Vec<Vec2> = vec![s0];
+        let (mut s, mut n) = (s0, n0);
+        let mut d = Vec2::new(-n.y, n.x) * sentido;
+        let mut largo = 0.0;
+        while largo < LARGO_MAXIMO * 0.5 {
+            let Some(s2) = orilla(t, s + d * paso, n) else { break };
+            // El rumbo se corrige de a poco (la orilla del mapa es un escalonado); una vuelta
+            // atrás es una punta o la boca de un arroyo.
+            let d2 = (s2 - s).normalize_or_zero();
+            if d2.dot(d) < 0.0 {
+                break;
+            }
+            let d3 = (d * 0.6 + d2 * 0.4).normalize_or(d);
+            // Punta: el rumbo de los últimos 100 m contra el de los 100 m anteriores, más de 60°.
+            orillas.push(s2);
+            let k = orillas.len();
+            if k > 10 {
+                let a = (orillas[k - 1] - orillas[k - 6]).normalize_or_zero();
+                let b = (orillas[k - 6] - orillas[k - 11]).normalize_or_zero();
+                if a.dot(b) < 0.5 {
+                    out.truncate(out.len().saturating_sub(3));
                     break;
                 }
             }
-            let q = a_la_costa(t, p + d * paso);
-            let edge = q.x.min(q.y).min(MAP_SIZE - q.x).min(MAP_SIZE - q.y);
-            if edge < 200.0 || t.height(q.x, q.y) < 0.8 || t.is_water(q.x, q.y) || !libre(q) || (q.distance(p) - paso).abs() > paso * 0.8 {
+            let n2 = Vec2::new(-d3.y, d3.x);
+            let n2 = if n2.dot(n) >= 0.0 { n2 } else { -n2 };
+            let eje = s2 - n2 * DISTANCIA_COSTA;
+            let edge = eje.x.min(eje.y).min(MAP_SIZE - eje.x).min(MAP_SIZE - eje.y);
+            if edge < 200.0 || mar(t, eje) || t.is_water(eje.x, eje.y) || t.arroyo_distance(eje.x, eje.y) < 20.0 {
                 break;
             }
-            largo += q.distance(p);
-            dir_prev = Some((q - p).normalize_or_zero());
-            p = q;
-            out.push(p);
+            largo += s2.distance(s);
+            n = n2;
+            d = d3;
+            s = s2;
+            out.push(eje);
         }
         out
     };
     let mut a = seguir(1.0);
     let b = seguir(-1.0);
-    // Ordenado: el lado más largo primero desde el comienzo (los tramos se abren desde la
-    // plaza hacia afuera: primero el de un lado, después el del otro).
+    // Ordenado de una punta a la otra: los tramos se abren desde ahí.
     a.reverse();
     let mut pts = a;
-    pts.push(p0);
+    pts.push(s0 - n0 * DISTANCIA_COSTA);
     pts.extend(b);
     if pts.len() < 4 {
-        return Vec::new();
+        return None;
     }
     // Suavizado (media móvil, con los extremos fijos) para que cumpla el radio mínimo.
-    for _ in 0..8 {
+    for _ in 0..40 {
         let mut s = pts.clone();
         for i in 2..pts.len().saturating_sub(2) {
             s[i] = (pts[i - 2] + pts[i - 1] + pts[i] + pts[i + 1] + pts[i + 2]) / 5.0;
@@ -231,7 +295,33 @@ pub fn trazar(t: &TerrainGen, plaza: Vec2, libre: &dyn Fn(Vec2) -> bool) -> Vec<
     // Remuestreo cada 12 m.
     let l = super::super::roads::polyline_length(&pts);
     let n = (l / 12.0).ceil().max(2.0) as usize;
-    (0..=n).map(|i| super::super::roads::point_at(&pts, i as f32 / n as f32)).collect()
+    let pts: Vec<Vec2> = (0..=n).map(|i| en_largo(&pts, l * i as f32 / n as f32)).collect();
+    if super::super::roads::min_radius(&pts) < 30.0 {
+        return None;
+    }
+    // El suavizado puede meter el eje en una ensenada: esos puntos tampoco se pisan.
+    let libre = |q: Vec2| libre(q) && !mar(t, q) && !t.is_water(q.x, q.y);
+    // Lo que ya está construido en la orilla (la plaza, los servicios, el muelle o el puerto)
+    // corta la traza: queda el tramo libre más largo y, entre dos parecidos, el más cercano a
+    // la plaza.
+    let mut mejor: Option<(f32, std::ops::Range<usize>)> = None;
+    let mut i = 0;
+    while i < pts.len() {
+        if !libre(pts[i]) {
+            i += 1;
+            continue;
+        }
+        let j = (i..pts.len()).find(|&k| !libre(pts[k])).unwrap_or(pts.len());
+        let largo = (j - i) as f32 * l / n as f32;
+        let cerca = pts[i..j].iter().map(|p| p.distance(plaza)).fold(f32::MAX, f32::min);
+        // Cada 100 m de cercanía valen 100 m de largo.
+        let nota = largo - cerca;
+        if j - i >= 4 && mejor.as_ref().is_none_or(|m| nota > m.0) {
+            mejor = Some((nota, i..j));
+        }
+        i = j;
+    }
+    mejor.map(|(nota, r)| (nota, pts[r].to_vec()))
 }
 
 /// Perfil del lado del agua, desde el borde de la calzada (m): cordón, paseo, baranda, muro y
@@ -273,8 +363,14 @@ fn columna(e: &mut Edits, c: IVec2, g: i32, top: i32, m: Mat, relleno: Mat) {
 /// Lado del agua de un punto de la calzada (+1 o −1 sobre la normal izquierda).
 fn lado_agua(t: &TerrainGen, p: Vec2, d: Vec2) -> f32 {
     let n = Vec2::new(-d.y, d.x);
-    let a = p + n * 14.0;
-    let b = p - n * 14.0;
+    for k in [30.0, 40.0, 55.0, 75.0] {
+        match (mar(t, p + n * k), mar(t, p - n * k)) {
+            (true, false) => return 1.0,
+            (false, true) => return -1.0,
+            _ => {}
+        }
+    }
+    let (a, b) = (p + n * 30.0, p - n * 30.0);
     if t.sea_distance(a.x, a.y) <= t.sea_distance(b.x, b.y) { 1.0 } else { -1.0 }
 }
 
@@ -441,20 +537,25 @@ impl City {
     /// Traza la rambla (al decidir la costanera). Los obstáculos y el muelle no se pisan.
     pub(crate) fn trazar_rambla(&mut self, t: &TerrainGen) {
         let Some(plaza) = self.lots.plaza_center else { return };
-        let obst: Vec<[Vec2; 4]> = self.lots.obstacles.iter().map(|o| corners_of(o.c, o.f, o.w + 30.0, o.d + 30.0)).collect();
+        let obst: Vec<[Vec2; 4]> = self.lots.obstacles.iter().map(|o| corners_of(o.c, o.f, o.w + 20.0, o.d + 20.0)).collect();
         let muelle = self.services.port.pier.as_ref().map(|p| p.land);
         let puerto: Vec<Vec2> = self.services.of_kind(super::super::services::Kind::PuertoModerno).map(|b| b.c).collect();
         let libre = |q: Vec2| {
-            !obst.iter().any(|cs| super::super::lots::point_in_poly(q, cs)) && muelle.is_none_or(|m| m.distance(q) > 220.0) && puerto.iter().all(|c| c.distance(q) > 220.0)
+            !obst.iter().any(|cs| super::super::lots::point_in_poly(q, cs)) && muelle.is_none_or(|m| m.distance(q) > 80.0) && puerto.iter().all(|c| c.distance(q) > 220.0)
         };
-        let pts = trazar(t, plaza, &libre);
+        let mut evitar: Vec<Vec2> = puerto.clone();
+        evitar.extend(muelle);
+        let pts = trazar(t, plaza, &libre, &evitar);
         let largo = super::super::roads::polyline_length(&pts);
         let n = (largo / LARGO_TRAMO).round().max(1.0) as usize;
-        let tramos = if pts.len() < 2 || largo < 120.0 {
+        let mut tramos: Vec<Tramo> = if pts.len() < 2 || largo < 120.0 {
             Vec::new()
         } else {
             (0..n).map(|i| Tramo { desde: largo * i as f32 / n as f32, hasta: largo * (i + 1) as f32 / n as f32, ..Default::default() }).collect()
         };
+        // Primero el tramo frente a la plaza, después hacia las puntas.
+        let cerca = |tr: &Tramo| en_largo(&pts, (tr.desde + tr.hasta) * 0.5).distance(plaza);
+        tramos.sort_by(|a, b| cerca(a).total_cmp(&cerca(b)));
         self.epoca.rambla = Rambla { traza: pts.iter().map(|p| [p.x, p.y]).collect(), tramos, luces: Vec::new() };
     }
 
@@ -575,3 +676,4 @@ impl City {
         }
     }
 }
+

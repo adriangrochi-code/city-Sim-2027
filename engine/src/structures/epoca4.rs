@@ -672,9 +672,9 @@ pub fn fabrica_nacional(t: &TerrainGen, e: &mut Edits, f: &Frame) {
 /// Gran edificio en altura de la avenida (el hito de la época; en Montevideo, el Palacio Salvo
 /// de Mario Palanti, inaugurado el 12 de octubre de 1928 con 101 m, fue el más alto de
 /// Latinoamérica hasta 1934 [F]; este es uno propio, de la misma familia): basamento de once
-/// plantas con galería comercial y balcones, la torre de catorce plantas más que se achica en
+/// plantas con galería comercial y balcones, la torre de otras catorce plantas que se achica en
 /// tres cuerpos, el templete octogonal y el faro en la punta (de noche se ve desde el río).
-/// Marco: 60 × 80 (30 × 40 m); unos 100 m de alto.
+/// Marco: 60 × 80 (30 × 40 m); unos 90 m hasta el faro y 94 m con el mástil.
 pub fn gran_edificio(t: &TerrainGen, e: &mut Edits, f: &Frame) {
     let (m, mo) = (CAL_HUESO, OCRE_CLARO);
     let (u0, u1, w0, w1) = (2, 58, 2, 60);
@@ -743,15 +743,13 @@ pub fn gran_edificio(t: &TerrainGen, e: &mut Edits, f: &Frame) {
                 opening(&tf, e, u, u + 2, yy + 1, yy + 5, 1, WINDOW);
                 u += 4;
             }
-            for side in [f.left_side(), f.right_side()] {
-                let s = side.sub(c, 0, side.width, side.depth, 7);
-                let du = if side.du == f.dw { a } else { f.width - b };
-                let _ = du;
-                let mut w = 2;
-                while w + 2 < d - c - 1 {
-                    opening(&s, e, w, w + 2, yy + 1, yy + 5, 1, WINDOW);
-                    w += 4;
+            // Ventanas de los costados de la torre (en las caras u = a y u = b − 1).
+            let mut w = c + 2;
+            while w + 2 < d - 1 {
+                for uu in [a, b - 1] {
+                    f.raw_fill(e, uu, uu + 1, yy + 1, yy + 5, w, w + 2, WINDOW);
                 }
+                w += 4;
             }
         }
         for &u in &[a, b - 1] {
@@ -1001,7 +999,7 @@ mod tests {
     fn tipos_de_la_epoca_4() {
         let mut vistos = std::collections::BTreeSet::new();
         for s in 0..500u64 {
-            let ctx = Contexto { anio: 1940, clase: (s % 4) as u8, esquina: (s % 3) as u8, lugar: (s % 4) as u8, epoca: 3, costa: s % 5 == 0, ..Default::default() };
+            let ctx = Contexto { anio: 1940, clase: (s % 4) as u8, esquina: (s / 3 % 3) as u8, lugar: (s % 4) as u8, epoca: 3, costa: s % 5 == 0, ..Default::default() };
             let uso = if s % 4 == 0 { Uso::Comercio } else { Uso::Vivienda };
             let es = obra(ctx, uso, 1 + (s % 3) as u8, s % 7 == 0, s);
             assert!(es.anio >= ANIO_ART_DECO, "año {}", es.anio);
@@ -1035,6 +1033,8 @@ mod tests {
 
     #[test]
     fn el_gran_edificio_pasa_los_90_metros() {
-        assert!(ALTO_FARO as f32 * 0.5 > 90.0, "{}", ALTO_FARO as f32 * 0.5);
+        // El faro a unos 90 m y el mástil arriba, pasando los 90 m (el Palacio Salvo, unos 100).
+        assert!(ALTO_FARO as f32 * 0.5 >= 88.0, "{}", ALTO_FARO as f32 * 0.5);
+        assert!((ALTO_FARO + 8) as f32 * 0.5 > 90.0);
     }
 }

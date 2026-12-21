@@ -18,6 +18,7 @@ pub mod game;
 pub mod game_demo;
 pub mod game_demo2;
 pub mod game_demo3; // [epoca3]
+pub mod game_demo4; // [epoca4]
 pub mod game_demo_ia; // [ia]
 pub mod lots;
 pub mod materiales;
