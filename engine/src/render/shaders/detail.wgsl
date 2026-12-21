@@ -13,6 +13,7 @@ struct Globals {
     sky_horizon: vec4<f32>,
     params: vec4<f32>, // x: niebla, y: noche, z: tiempo, w: luz ambiente
     extra: vec4<f32>,  // w: viento (dirección de donde viene, en grados, × 100 + velocidad m/s)
+    estilo: vec4<f32>, // [maqueta] x: Maqueta (1) o Realista (0)
 };
 @group(0) @binding(0) var<uniform> g: Globals;
 // Mapa de sombras en cascadas y `shadow()`: sombras.wgsl (se antepone a este archivo).
@@ -104,7 +105,8 @@ fn vs_main(v: VIn, @builtin(vertex_index) vi: u32) -> VOut {
     var o: VOut;
     o.clip = g.view_proj * vec4(curved(p), 1.0);
     o.world = p;
-    let shade = 0.82 + 0.36 * f32(v.info.y) / 255.0;
+    // [maqueta] Menos variación por pieza con la Maqueta.
+    let shade = select(0.82 + 0.36 * f32(v.info.y) / 255.0, 0.9 + 0.2 * f32(v.info.y) / 255.0, maqueta());
     o.color = srgb_to_linear(palette[v.info.x].rgb) * shade;
     o.normal = normals[face];
     o.h = hh;
@@ -139,7 +141,7 @@ fn fs_main(v: VOut) -> @location(0) vec4<f32> {
     let s = (pow(cs, 6.0) * 0.6 + pow(cs, 2.0) * 0.12 * (0.6 + 0.4 * (1.0 - max(g.sun_dir.y, 0.0)))) * (1.0 - g.params.y);
     let fog_c = mix(g.sky_horizon.rgb, g.sky_horizon.rgb * 0.55 + g.sun_color.rgb * 0.45, s);
     col = mix(col, fog_c, clamp(fog, 0.0, 0.88));
-    return vec4(curva_tonal(col), 1.0);
+    return vec4(curva_tonal(gradacion(col)), 1.0);
 }
 
 // Curva tonal suave: hasta 0,75 de luminancia, un contraste leve en los medios ([render]: las

@@ -5,6 +5,7 @@
 mod alloc;
 pub mod cascades;
 pub mod escala;
+pub mod estilo; // [maqueta]
 pub mod hiz;
 
 use crate::camera::OrbitCamera;
@@ -284,6 +285,8 @@ struct Globals {
     sky_horizon: [f32; 4],
     params: [f32; 4],
     extra: [f32; 4],
+    /// [maqueta] Parámetros del estilo visual (ver `estilo::uniform`).
+    estilo: [f32; 4],
 }
 
 /// Vértice de la capa de resaltado.
@@ -428,6 +431,14 @@ struct Targets {
     escala: u32,
     ssao: Option<SsaoTargets>,
     escalado: Option<EscaladoTargets>,
+    /// [maqueta] Desenfoque de maqueta: la escena se dibuja acá y `fs_tilt` la pasa al destino.
+    tilt: Option<TiltTargets>,
+}
+
+/// [maqueta] Imagen de la escena antes del desenfoque de maqueta y su grupo.
+struct TiltTargets {
+    color: wgpu::TextureView,
+    bg: wgpu::BindGroup,
 }
 
 /// [render] Media resolución del SSAO lejano (oclusión y distancia) y sus grupos.
@@ -452,6 +463,7 @@ struct PostPipes {
     apply: wgpu::RenderPipeline,
     up: wgpu::RenderPipeline,
     rcas: wgpu::RenderPipeline,
+    tilt: wgpu::RenderPipeline, // [maqueta]
     bgl_ssao: wgpu::BindGroupLayout,
     bgl_apply: wgpu::BindGroupLayout,
     bgl_tex: wgpu::BindGroupLayout,
@@ -459,6 +471,7 @@ struct PostPipes {
     /// Parámetros de pantalla de la escena (SSAO) y de la salida (realce).
     params_scene: wgpu::Buffer,
     params_out: wgpu::Buffer,
+    params_tilt: wgpu::Buffer, // [maqueta]
 }
 
 const AO_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rg16Float;
@@ -499,9 +512,10 @@ impl PostPipes {
         let apply = pipe("ssao aplicar", &bgl_apply, "fs_ssao_apply", wgpu::ColorTargetState { format, blend: Some(mult), write_mask: wgpu::ColorWrites::ALL });
         let up = pipe("escala: realce", &bgl_tex, "fs_upscale", format.into());
         let rcas = pipe("escala: nitidez", &bgl_tex, "fs_rcas", format.into());
+        let tilt = pipe("desenfoque de maqueta", &bgl_tex, "fs_tilt", format.into()); // [maqueta]
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor { mag_filter: wgpu::FilterMode::Linear, min_filter: wgpu::FilterMode::Linear, ..Default::default() });
         let buf = |label| device.create_buffer(&wgpu::BufferDescriptor { label: Some(label), size: 16, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
-        PostPipes { ssao, apply, up, rcas, bgl_ssao, bgl_apply, bgl_tex, sampler, params_scene: buf("pantalla de la escena"), params_out: buf("pantalla de salida") }
+        PostPipes { ssao, apply, up, rcas, tilt, bgl_ssao, bgl_apply, bgl_tex, sampler, params_scene: buf("pantalla de la escena"), params_out: buf("pantalla de salida"), params_tilt: buf("desenfoque de maqueta") }
     }
 }
 
@@ -541,6 +555,12 @@ pub struct Renderer {
     pub ssao: bool,
     /// [render] Escala de render en % (ver [`escala`]).
     pub escala: u32,
+    /// [maqueta] Estilo visual (cambiarlo con [`Renderer::set_estilo`]: rehace la paleta).
+    estilo: estilo::Estilo,
+    /// [maqueta] Desenfoque de maqueta pedido en las opciones (solo actúa con la Maqueta).
+    pub desenfoque: bool,
+    /// [maqueta] Efectos caros del estilo permitidos (el auto-ajuste en el piso los apaga).
+    pub efectos_maqueta: bool,
     /// Mapas de sombra: una capa por cascada (vista de todo el arreglo y una por capa).
     shadow_view: wgpu::TextureView,
     shadow_layers: Vec<wgpu::TextureView>,
@@ -693,6 +713,8 @@ struct View {
     /// cajas o la matriz de la cascada 0; con la partida en pausa se reutiliza).
     agentes_redibujar: bool,
     agentes_firma: u64,
+    /// [maqueta] Radio del desenfoque de maqueta por píxel de alto de la escena (0 = sin pasada).
+    tilt: f32,
 }
 
 /// Luz del día según la hora (0–24). Sol del norte: estamos en el hemisferio sur.
@@ -1045,12 +1067,10 @@ impl Renderer {
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let mut pal = vec![[0f32; 4]; PALETTE_SLOTS];
-        for (m, c) in pal.iter_mut().enumerate().take(crate::palette::COUNT) {
-            let rgb = crate::palette::color(m as u8);
-            *c = [rgb[0] as f32 / 255.0, rgb[1] as f32 / 255.0, rgb[2] as f32 / 255.0, 1.0];
-        }
-        let palette = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("paleta"), contents: bytemuck::cast_slice(&pal), usage: wgpu::BufferUsages::UNIFORM });
+        // [maqueta] La paleta con el estilo (sin pantalla, el de `MOTOR_ESTILO`).
+        let estilo0 = estilo::Estilo::del_entorno();
+        let pal = estilo::paleta(estilo0, PALETTE_SLOTS);
+        let palette = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("paleta"), contents: bytemuck::cast_slice(&pal), usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST });
         let simple_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("solo globales"), entries: &[uniform_entry] });
         let luces_ini = luces::armar(glam::Vec2::ZERO, &[]);
         let luces_buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("luces de los faroles"), contents: bytemuck::cast_slice(&luces_ini), usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST });
@@ -1083,10 +1103,12 @@ impl Renderer {
         });
 
         let shader = |label, src: &str| device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some(label), source: wgpu::ShaderSource::Wgsl(src.into()) });
-        let with_shadows = |src: &str| format!("{}\n{}", include_str!("shaders/sombras.wgsl"), src);
+        // [maqueta] `estilo.wgsl` (gradación del estilo) va delante de los que pintan color.
+        let with_shadows = |src: &str| format!("{}\n{}\n{}", include_str!("shaders/estilo.wgsl"), include_str!("shaders/sombras.wgsl"), src);
+        let with_estilo = |src: &str| format!("{}\n{}", include_str!("shaders/estilo.wgsl"), src);
         let voxel_mod = shader("voxel", &with_shadows(include_str!("shaders/voxel.wgsl")));
-        let sky_mod = shader("cielo", include_str!("shaders/sky.wgsl"));
-        let water_mod = shader("agua", include_str!("shaders/water.wgsl"));
+        let sky_mod = shader("cielo", &with_estilo(include_str!("shaders/sky.wgsl")));
+        let water_mod = shader("agua", &with_estilo(include_str!("shaders/water.wgsl")));
         let overlay_mod = shader("resaltado", include_str!("shaders/overlay.wgsl"));
         let main_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[&main_bgl], push_constant_ranges: &[] });
         let simple_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[&simple_bgl], push_constant_ranges: &[] });
@@ -1562,6 +1584,9 @@ impl Renderer {
             device_type: adapter.get_info().device_type,
             smooth_terrain: true,
             voxel_terrain: true,
+            estilo: estilo0, // [maqueta]
+            desenfoque: true,
+            efectos_maqueta: true,
             water_level: 0.0,
             reach: [0.0; 3],
             moon: 0.5,
@@ -1808,6 +1833,26 @@ impl Renderer {
         }
         self.ssao = s.ssao;
         self.escala = escala::valida(s.escala_render);
+        self.set_estilo(s.estilo); // [maqueta]
+        self.desenfoque = s.desenfoque_maqueta;
+    }
+
+    /// [maqueta] Cambia el estilo visual: vuelve a subir la paleta (el resto va en las globales).
+    pub fn set_estilo(&mut self, e: estilo::Estilo) {
+        if e != self.estilo {
+            self.estilo = e;
+            self.queue.write_buffer(&self.palette, 0, bytemuck::cast_slice(&estilo::paleta(e, PALETTE_SLOTS)));
+            self.scene_version += 1;
+        }
+    }
+
+    pub fn estilo(&self) -> estilo::Estilo {
+        self.estilo
+    }
+
+    /// [maqueta] ¿Se dibuja la pasada del desenfoque de maqueta (los destinos la tienen)?
+    fn tilt_activo(&self) -> bool {
+        self.estilo.maqueta() && self.desenfoque && self.efectos_maqueta
     }
 
     /// [render] Columna que reemplaza a otra de otro nivel (técnicas del mod LOD §2.5): entra
@@ -2228,7 +2273,8 @@ impl Renderer {
     }
 
     fn write_globals(&self, cam: &OrbitCamera, hour: f32, aspect: f32, budget: usize) -> View {
-        let l = lighting(hour);
+        let mut l = lighting(hour);
+        estilo::ajustar_luz(self.estilo, &mut l); // [maqueta]
         // El sol de las sombras se mueve de a un minuto de juego (0,25°): con el día corriendo
         // no hay que rehacer las cascadas en cada cuadro.
         let sun = lighting((hour * 60.0).round() / 60.0).sun_dir;
@@ -2256,6 +2302,7 @@ impl Renderer {
             // Bruma: en un día claro se ven 30 a 40 km sobre el río; desde muy alto, algo más.
             params: Vec4::new(1.0 / (32000.0f32).max(cam.distance * 10.0), l.night, self.time, l.ambient).into(),
             extra: [if !self.smooth_terrain { 0.0 } else if self.voxel_terrain { 2.0 } else { 1.0 }, self.water_level, self.moon, self.wind.0.rem_euclid(360.0).round() * 100.0 + self.wind.1.clamp(0.0, 99.0)],
+            estilo: estilo::uniform(self.estilo), // [maqueta]
         };
         self.queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&g));
         let agentes = sg.misc[3] > 0.5;
@@ -2268,12 +2315,12 @@ impl Renderer {
         // La firma se anota al dibujar el mapa (en `encode`): no todas las globales escritas
         // terminan en un cuadro dibujado.
         let agentes_redibujar = agentes && self.agent_shadow_key.get() != firma;
-        View { eye: cam.eye(), view_proj, near: (cam.distance * 0.002).clamp(0.1, 20.0), sun, cascades: draw, focal: 1.0 / (cam.fov_y.to_radians() * 0.5).tan(), agentes, agentes_redibujar, agentes_firma: firma }
+        View { eye: cam.eye(), view_proj, near: (cam.distance * 0.002).clamp(0.1, 20.0), sun, cascades: draw, focal: 1.0 / (cam.fov_y.to_radians() * 0.5).tan(), agentes, agentes_redibujar, agentes_firma: firma, tilt: if self.tilt_activo() { estilo::desenfoque_px(cam.distance, 720) / 720.0 } else { 0.0 } }
     }
 
     /// [render] ¿Sirven estos destinos para una salida de `w × h` con la escala y el SSAO de ahora?
     fn targets_ok(&self, t: Option<&Targets>, w: u32, h: u32) -> bool {
-        t.is_some_and(|t| t.out == (w, h) && t.escala == self.escala && t.ssao.is_some() == self.ssao)
+        t.is_some_and(|t| t.out == (w, h) && t.escala == self.escala && t.ssao.is_some() == self.ssao && t.tilt.is_some() == self.tilt_activo())
     }
 
     /// Destinos para una salida de `out_w × out_h`: la escena se dibuja a la escala de render.
@@ -2361,16 +2408,30 @@ impl Renderer {
             let (bg_up, bg_rcas) = (bg(&color), bg(&full));
             EscaladoTargets { color, full, bg_up, bg_rcas }
         });
-        Targets { width, height, msaa, depth, hiz, out: (out_w, out_h), escala, ssao, escalado }
+        // [maqueta] Desenfoque de maqueta: la escena va a una textura propia y `fs_tilt` la pasa
+        // a la imagen de la escala de render (o a la salida).
+        let tilt = self.tilt_activo().then(|| {
+            let color = tex(width, height, self.format, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING);
+            let bg = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: None,
+                layout: &p.bgl_tex,
+                entries: &[entry(1, p.params_tilt.as_entire_binding()), entry(4, wgpu::BindingResource::TextureView(&color)), entry(5, wgpu::BindingResource::Sampler(&p.sampler))],
+            });
+            TiltTargets { color, bg }
+        });
+        Targets { width, height, msaa, depth, hiz, out: (out_w, out_h), escala, ssao, escalado, tilt }
     }
 
     /// [render] Un cuadro entero: la escena (a la escala de render), el SSAO lejano y el realce a
     /// la salida. Con marcas de tiempo, la última pasada cierra la medida (el tiempo de GPU
     /// incluye las pasadas de pantalla).
     fn encode_frame(&self, enc: &mut wgpu::CommandEncoder, t: &Targets, out: &wgpu::TextureView, view: &View, timestamps: Option<&wgpu::QuerySet>) -> FrameStats {
-        let scene_out = t.escalado.as_ref().map_or(out, |e| &e.color);
+        let scene_dst = t.escalado.as_ref().map_or(out, |e| &e.color);
+        // [maqueta] Con desenfoque (y la cámara alta), la escena va a su textura.
+        let tilt = t.tilt.as_ref().filter(|_| view.tilt * t.height as f32 >= 0.3);
+        let scene_out = tilt.map_or(scene_dst, |tt| &tt.color);
         let st = self.encode(enc, t, scene_out, view, timestamps);
-        if t.ssao.is_none() && t.escalado.is_none() {
+        if t.ssao.is_none() && t.escalado.is_none() && tilt.is_none() {
             return st;
         }
         let p = &self.post;
@@ -2391,7 +2452,11 @@ impl Renderer {
         if let Some(s) = &t.ssao {
             let _ = s.size;
             pasada(enc, "ssao", &s.ao, wgpu::LoadOp::Clear(wgpu::Color::WHITE), &p.ssao, &s.bg_ssao, false);
-            pasada(enc, "ssao aplicar", scene_out, wgpu::LoadOp::Load, &p.apply, &s.bg_apply, t.escalado.is_none());
+            pasada(enc, "ssao aplicar", scene_out, wgpu::LoadOp::Load, &p.apply, &s.bg_apply, t.escalado.is_none() && tilt.is_none());
+        }
+        if let Some(tt) = tilt {
+            self.queue.write_buffer(&p.params_tilt, 0, bytemuck::cast_slice(&[t.width as f32, t.height as f32, view.tilt * t.height as f32, 0.0]));
+            pasada(enc, "desenfoque de maqueta", scene_dst, wgpu::LoadOp::Clear(wgpu::Color::BLACK), &p.tilt, &tt.bg, t.escalado.is_none());
         }
         if let Some(e) = &t.escalado {
             pasada(enc, "escala: realce", &e.full, wgpu::LoadOp::Clear(wgpu::Color::BLACK), &p.up, &e.bg_up, false);

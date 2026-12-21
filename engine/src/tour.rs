@@ -47,6 +47,8 @@ pub enum Act {
     /// Banco del juego: cuadros como en la ventana, con el desglose por sección (ver
     /// `bench::medir_juego`).
     MedirJuego(&'static str),
+    /// [maqueta] Cambia el estilo visual (capturas antes/después).
+    Estilo(crate::render::estilo::Estilo),
 }
 
 /// Interfaz para las capturas sin pantalla: contexto de egui, pintor y estado del juego.
@@ -199,6 +201,9 @@ pub fn city_steps() -> Vec<Act> {
     use Act::*;
     if std::env::var("MOTOR_BANCO_JUEGO").is_ok() {
         return pasos_banco_juego();
+    }
+    if let Ok(v) = std::env::var("MOTOR_ESTILO_CAPTURAS") {
+        return pasos_estilo(v == "3"); // [maqueta]
     }
     if std::env::var("MOTOR_SOLO_ARQ").is_ok() {
         return pasos_solo_arquitectura();
@@ -761,6 +766,58 @@ fn pasos_banco_juego() -> Vec<Act> {
         MedirJuego("época 3"),
     ]);
     v
+}
+
+/// [maqueta] Capturas antes/después del estilo (`MOTOR_ESTILO_CAPTURAS=1`, o `=3` con la época
+/// 3): la misma vista con Realista y con Maqueta, de cerca, a media altura, de lejos y de noche.
+fn pasos_estilo(epoca3: bool) -> Vec<Act> {
+    use crate::city::game_demo as d;
+    use crate::render::estilo::Estilo::{Maqueta, Realista};
+    use Act::*;
+    let c = d::PLAZA;
+    let mut pasos = vec![
+        Cam([c.x, c.y, 700.0, 200.0, 45.0]),
+        Hour(10.5),
+        Game("fundar la plaza", d::found),
+        Game("damero", d::grid),
+        Game("calle curva", d::curve),
+        Game("zonificar", d::zone),
+        Game("servicios, puerto, muralla y campo", d::servicios),
+        Game("escuelas, salud, seguridad y saneamiento", d::barrio),
+        Game("crecer 60 meses", d::grow),
+        Game("iglesia matriz", d::iglesia),
+    ];
+    let vistas: Vec<(&'static str, &'static str, [f32; 5], f32)> = if epoca3 {
+        use crate::city::game_demo2 as d2;
+        use crate::city::game_demo3 as d3;
+        pasos.extend([
+            Game("pasar a la Ciudad Nueva", d2::pasar),
+            Game("ensanche sobre el ejido", d2::ensanche),
+            Game("zonificar el ensanche", d2::zonificar),
+            Game("usina de gas, teatro, agua corriente y colector", d2::servicios),
+            Game("cuatro años de Ciudad Nueva", d2::crecer),
+            Game("pasar a la época de la inmigración", d3::pasar),
+            Game("estación, usina eléctrica, tranvías, hotel de inmigrantes y puerto", d3::servicios),
+            Game("barrio de fábricas", d3::zonificar),
+            Game("cuatro años de inmigración", d3::crecer),
+        ]);
+        vec![
+            ("maqueta-e3-general-realista", "maqueta-e3-general-maqueta", [c.x + 60.0, c.y + 40.0, 620.0, 215.0, 42.0], 10.0),
+            ("maqueta-e3-cerca-realista", "maqueta-e3-cerca-maqueta", [c.x + 20.0, c.y + 30.0, 160.0, 215.0, 30.0], 10.0),
+        ]
+    } else {
+        vec![
+            ("maqueta-cerca-realista", "maqueta-cerca-maqueta", [c.x, c.y, 150.0, 200.0, 32.0], 10.5),
+            ("maqueta-curva-realista", "maqueta-curva-maqueta", [d::CURVE_VIEW.x, d::CURVE_VIEW.y, 110.0, 160.0, 38.0], 10.5),
+            ("maqueta-media-realista", "maqueta-media-maqueta", [c.x + 60.0, c.y + 40.0, 520.0, 215.0, 40.0], 10.5),
+            ("maqueta-lejos-realista", "maqueta-lejos-maqueta", [c.x + 200.0, c.y + 200.0, 1800.0, 215.0, 34.0], 16.5),
+            ("maqueta-noche-realista", "maqueta-noche-maqueta", [c.x + 60.0, c.y + 40.0, 520.0, 215.0, 40.0], 20.5),
+        ]
+    };
+    for (antes, despues, cam, hora) in vistas {
+        pasos.extend([Hour(hora), Cam(cam), Estilo(Realista), WaitIdle(antes), Shot(antes), Estilo(Maqueta), Shot(despues)]);
+    }
+    pasos
 }
 
 fn pasos_epoca3() -> Vec<Act> {
@@ -1602,6 +1659,10 @@ impl Tour {
                 }
                 Act::Hour(h) => {
                     s.hour = *h;
+                    self.next();
+                }
+                Act::Estilo(e) => {
+                    r.set_estilo(*e); // [maqueta]
                     self.next();
                 }
                 Act::Smooth(on) => {

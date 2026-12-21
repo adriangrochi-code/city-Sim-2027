@@ -15,6 +15,7 @@ struct Globals {
     sky_horizon: vec4<f32>,
     params: vec4<f32>,
     extra: vec4<f32>, // x: suavizado de escalones del terreno (1 = activo), y: nivel del río
+    estilo: vec4<f32>, // [maqueta] x: Maqueta (1) o Realista (0)
 };
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(3) var<storage, read> origins: array<vec4<f32>>;
@@ -256,7 +257,8 @@ fn shade(v: VOut, hole: f32) -> vec4<f32> {
     // El río es color león; el agua de los arroyos, más clara y verdosa (agua dulce y baja).
     let dulce = tipo == 2u;
     let tint = select(vec3(0.43, 0.34, 0.23), vec3(0.33, 0.38, 0.32), dulce);
-    let base = pow(tint, vec3(2.2)) * (0.92 + 0.16 * ch) * (1.0 + ola);
+    // [maqueta] El río sigue color león (es turbio), algo más claro y parejo con la Maqueta.
+    let base = pow(tint, vec3(2.2)) * select((0.92 + 0.16 * ch) * (1.0 + ola), (1.02 + 0.08 * ch) * (1.0 + ola * 0.7), maqueta());
     let sky = mix(g.sky_horizon.rgb, g.sky_top.rgb, 0.3);
     let moon = vec3(0.45, 0.5, 0.65) * 0.12 * g.extra.z * g.params.y;
     let lit = base * (g.sun_color.rgb * max(g.sun_dir.y, 0.0) * 0.8 + sky * 0.5 * g.params.w + moon);
@@ -272,7 +274,13 @@ fn shade(v: VOut, hole: f32) -> vec4<f32> {
     }
     // Borde de cada celda, como el de los vóxeles del terreno; se apaga a lo lejos.
     let edge = (1.0 - smoothstep(0.0, 0.06, ce)) * (1.0 - smoothstep(0.3, 1.0, w + lv * 0.25));
-    col *= 1.0 - 0.12 * edge;
+    col *= 1.0 - select(0.12, 0.06, maqueta()) * edge;
+    // [maqueta] Espuma en la orilla (agua baja): la costa se lee como un borde.
+    if (maqueta() && !side && tipo != 0u) {
+        let bajo = v.world.y - v.info.x;
+        let espuma = (1.0 - smoothstep(0.04, 0.35, bajo)) * (0.75 + 0.25 * sin(t * 0.9 + ch * 6.28));
+        col = mix(col, vec3(0.86, 0.84, 0.78) * (g.sun_color.rgb * 0.45 * max(g.sun_dir.y, 0.0) + sky * 0.6 * g.params.w + moon), espuma * 0.5);
+    }
     let d = distance(v.world, g.cam_pos.xyz);
     let fog = 1.0 - exp(-d * g.params.x * niebla_altura(g.cam_pos.y, v.world.y));
     let vdir_f = normalize(v.world - g.cam_pos.xyz);
@@ -289,7 +297,7 @@ fn shade(v: VOut, hole: f32) -> vec4<f32> {
     alpha *= mix(select(0.5, 0.45, dulce), 1.0, smoothstep(0.0, select(1.2, 0.8, dulce), hondo));
     // Lejos (niebla) el agua es opaca: no se nota el escalón del fondo entre niveles.
     alpha = mix(alpha, 1.0, fogk);
-    return vec4(curva_tonal(col), alpha);
+    return vec4(curva_tonal(gradacion(col)), alpha);
 }
 
 // [render] Niebla más densa abajo (el aire húmedo de la costa y los bañados) y más rala en los

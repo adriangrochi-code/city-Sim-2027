@@ -53,10 +53,13 @@ así las capturas de los demás recorridos no cambian.
 `palette.rs` sigue siendo la fuente de verdad de los colores reales (otros agentes le agregan
 materiales). La Maqueta ajusta la paleta **al subirla a la GPU** (`estilo::color_material`):
 
-- Saturación y valor por grupo (HSV sobre el sRGB): pastos ×1,16 / ×1,06; copas ×1,12 / ×1,10;
-  tejas ×1,14; paja, ladrillo y madera ×1,10; cales ×1,08 de saturación y un 5 % más claras;
-  piedra algo más neutra (×0,94); vidrio, hierro, rejas y luz de gas sin cambios. Un material que
-  no está en la tabla (épocas nuevas) recibe un ajuste genérico chico (×1,06 / ×1,02).
+- Saturación y valor por grupo (HSV sobre el sRGB). La primera prueba (más saturación en todo)
+  dio un pasto verde limón y tejas anaranjadas: la Maqueta es **más limpia y clara, no más
+  saturada**. Pastos ×0,86 de saturación (un verde de paño, menos ácido); copas ×0,96 y un 10 %
+  más claras; flores ×1,1; tejas ×0,94, paja ×0,94, ladrillo ×0,98, madera ×1,0 con un 2–4 % más
+  de valor; cales un 5 % más claras; piedra algo más neutra (×0,94); vidrio, hierro, rejas y luz
+  de gas sin cambios. Un material que no está en la tabla (épocas nuevas) recibe un ajuste
+  genérico chico (+2 % de valor).
 - **Menos ruido**: las variantes gastadas (`CAL_SUCIA`, `OCRE_SUCIA`…) se acercan un 40 % a su
   limpia, y las tejas, paja y ladrillo oscuros o claros un 30 % a la pieza base. El desgaste sigue
   (es parte de la ciudad real), con menos manchas.
@@ -69,8 +72,9 @@ materiales). La Maqueta ajusta la paleta **al subirla a la GPU** (`estilo::color
   **un 16 % más de luz del cielo** en la sombra: las sombras se aclaran y se leen
   (`estilo::ajustar_luz`). De noche casi no cambia: la noche ya es azul con faroles ámbar.
 - **Gradación** (`estilo.wgsl`, antes de la curva tonal, en terreno, flora, agentes, agua y
-  cielo): saturación +14 % en los medios (no en los claros), claros cálidos, sombras levemente
-  frías y levantadas, exposición +4 %.
+  cielo): saturación +5 % en los medios (no en los claros), claros cálidos (+2 % rojo, −3 % azul),
+  sombras levemente frías y levantadas (solo de día: de noche la imagen se volvía gris),
+  exposición +3 %. De noche los faroles alumbran un 27 % más (noche acogedora).
 - **Sombras más suaves**: además del cielo, en la Maqueta la cara en sombra recibe un tinte frío
   claro (luz del cielo azul), no gris.
 

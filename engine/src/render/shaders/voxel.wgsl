@@ -11,6 +11,7 @@ struct Globals {
     sky_horizon: vec4<f32>,
     params: vec4<f32>,
     extra: vec4<f32>, // x: escalones del terreno (0 = sin suavizar, 1 = suave, 2 = vóxeles)
+    estilo: vec4<f32>, // [maqueta] x: Maqueta (1) o Realista (0)
 };
 @group(0) @binding(0) var<uniform> g: Globals;
 // Mapa de sombras en cascadas y `shadow()`: sombras.wgsl (se antepone a este archivo).
@@ -362,7 +363,8 @@ fn sombrear(v: VOut) -> vec4<f32> {
     // obra, por vóxel de diseño).
     let cv = select(v.voxel, max(v.voxel, DESIGN_VOXEL), is_built(mat));
     let cell = floor((v.world - n * 0.01 * cv) / cv);
-    let tint = 0.9 + 0.16 * hash3(cell);
+    // [maqueta] Con la Maqueta, la mitad de variación por vóxel (menos ruido).
+    let tint = select(0.9 + 0.16 * hash3(cell), 0.95 + 0.08 * hash3(cell), maqueta());
     var albedo = srgb_to_linear(v.color.rgb) * tint;
     // Bordes de cada vóxel, más suaves a lo lejos.
     let f = fract(v.world / cv);
@@ -398,7 +400,7 @@ fn sombrear(v: VOut) -> vec4<f32> {
         if (mat == 1u || mat == 2u || mat == 3u || mat == 4u || mat == 5u || mat == 20u || (mat >= 47u && mat <= 53u && mat != 52u)) {
             let gv = vnoise(v.world.xz / 1300.0) * 0.55 + vnoise(v.world.xz / 420.0 + 31.0) * 0.45;
             let verde = mat == 1u || mat == 20u || mat == 49u || mat == 53u;
-            albedo *= mix(vec3(1.0), mix(vec3(0.94, 0.98, 0.97), vec3(1.05, 1.02, 0.93), gv), select(0.6, 1.0, verde));
+            albedo *= mix(vec3(1.0), mix(vec3(0.94, 0.98, 0.97), vec3(1.05, 1.02, 0.93), gv), select(0.6, 1.0, verde) * select(1.0, 0.5, maqueta()));
         }
     }
     // [render] Franja de pasto en los vóxeles grandes (técnicas del mod LOD §2.15): desde el
@@ -429,19 +431,25 @@ fn sombrear(v: VOut) -> vec4<f32> {
     if (mat == 18u || mat == 24u || mat == 44u || mat == 54u || mat == 55u || mat == 57u) {
         let q = v.world / 0.8;
         let r = hash3(floor(q)) * 0.6 + hash3(floor(q * 2.0) + 77.0) * 0.4;
-        albedo *= mix(0.68, 1.15, r) * mix(0.72, 1.0, smoothstep(-0.6, 0.6, ln.y));
+        // [maqueta] Copas menos moteadas y más claras arriba: cada árbol se lee como una forma.
+        if (maqueta()) {
+            albedo *= mix(0.84, 1.08, r) * mix(0.7, 1.08, smoothstep(-0.6, 0.7, ln.y));
+        } else {
+            albedo *= mix(0.68, 1.15, r) * mix(0.72, 1.0, smoothstep(-0.6, 0.6, ln.y));
+        }
     }
     // Pastos y arenas: manchas de color de decenas de metros (más verde azulado en unas,
     // más pajizo en otras), para que de lejos el campo no sea un verde parejo.
     if (mat == 1u || mat == 20u || mat == 49u || mat == 3u || mat == 51u) {
         let m = vnoise(v.world.xz / 70.0) * 0.6 + vnoise(v.world.xz / 19.0 + 13.0) * 0.4;
-        let k = select(0.5, 1.0, mat == 1u || mat == 20u || mat == 49u);
+        let k = select(0.5, 1.0, mat == 1u || mat == 20u || mat == 49u) * select(1.0, 0.5, maqueta());
         albedo *= mix(vec3(1.0), mix(vec3(0.86, 0.91, 0.88), vec3(1.09, 1.05, 0.9), m), k);
     }
 
     // Detalle más fino que el vóxel, dibujado por material. Se apaga a lo lejos (fwidth)
     // para que no haga ruido: de lejos manda el color del material.
-    let near = 1.0 - smoothstep(0.25, 0.7, length(fwidth(v.world * 4.0)));
+    // [maqueta] Con la Maqueta el detalle fino se apaga a la mitad de la distancia.
+    let near = 1.0 - smoothstep(0.25, 0.7, length(fwidth(v.world * select(4.0, 8.0, maqueta()))));
     var glass = 0.0;
     if (mat == M_REJA) {
         // Reja de hierro: barrotes verticales cada 12,5 cm y un travesaño arriba.
@@ -549,7 +557,8 @@ fn sombrear(v: VOut) -> vec4<f32> {
     // De lejos, el terreno no se oscurece en los escalones: si no, cada escalón dibuja una
     // curva de nivel y la ladera se ve rayada.
     let far_t = smoothstep(0.08, 0.35, fw);
-    let ao_min = select(0.42, mix(mix(0.9, 1.0, far_t), 0.5, vox_look), terr);
+    // [maqueta] Oclusión de contacto más honda en la obra (base de paredes, aleros, rincones).
+    let ao_min = select(select(0.42, 0.34, maqueta()), mix(mix(0.9, 1.0, far_t), 0.5, vox_look), terr);
     let ao = mix(ao_min, 1.0, clamp(v.ao / 3.0, 0.0, 1.0));
     let ndl = max(dot(ln, g.sun_dir.xyz), 0.0);
     // Las caras que no miran al sol no reciben su luz: no hace falta consultar la sombra
@@ -567,7 +576,8 @@ fn sombrear(v: VOut) -> vec4<f32> {
     // Luz del cielo en la sombra, algo desaturada: si no, al atardecer las sombras se ponían
     // violetas y azules.
     let sky_c = mix(g.sky_horizon.rgb, g.sky_top.rgb, ln.y * 0.5 + 0.5);
-    let sky = mix(vec3(dot(sky_c, vec3(0.299, 0.587, 0.114))), sky_c, 0.55);
+    // [maqueta] Sombras de un azul claro (luz del cielo), no grises.
+    let sky = mix(vec3(dot(sky_c, vec3(0.299, 0.587, 0.114))), sky_c, select(0.55, 0.75, maqueta()));
     let bounce = vec3(0.35, 0.30, 0.22) * max(-ln.y, 0.0);
     // Luz de luna: de noche, más clara en luna llena (extra.z), fría y desde arriba.
     let moon = vec3(0.45, 0.5, 0.65) * 0.14 * g.extra.z * g.params.y * (0.4 + 0.6 * max(ln.y, 0.0)) * ao;
@@ -582,7 +592,8 @@ fn sombrear(v: VOut) -> vec4<f32> {
     // Faroles de noche: charcos de luz ámbar al pie de cada farol de gas (y más tenues los de
     // sebo), y el vidrio del farol encendido.
     if (g.params.y > 0.02) {
-        col += albedo * luz_faroles(v.world, ln) * 2.6 * g.params.y;
+        // [maqueta] Faroles algo más cálidos y fuertes: la noche acogedora.
+        col += albedo * luz_faroles(v.world, ln) * select(2.6, 3.3, maqueta()) * g.params.y;
         if (mat == M_LUZ_GAS) {
             col += vec3(1.0, 0.72, 0.36) * 2.4 * g.params.y;
         }
@@ -597,7 +608,7 @@ fn sombrear(v: VOut) -> vec4<f32> {
     let d = distance(v.world, g.cam_pos.xyz);
     let fog = 1.0 - exp(-d * g.params.x * niebla_altura(g.cam_pos.y, v.world.y));
     col = mix(col, fog_color(v.world), max(max(clamp(fog, 0.0, 0.88), reach_fog(v.world)), hole_fog(v.world)));
-    return vec4(curva_tonal(col * shadow_debug_tint(v.world)), 1.0);
+    return vec4(curva_tonal(gradacion(col) * shadow_debug_tint(v.world)), 1.0);
 }
 
 // Curva tonal suave: hasta 0,75 de luminancia, un contraste leve en los medios ([render]: las

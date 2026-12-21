@@ -368,6 +368,13 @@ pub struct Settings {
     /// se escala a la ventana; la interfaz queda nítida. Se apaga solo si no gana.
     #[serde(default = "cien")]
     pub escala_render: u32,
+    /// [maqueta] Estilo visual (Maqueta por omisión, también en las opciones viejas; Realista =
+    /// el aspecto de antes). Se aplica enseguida.
+    #[serde(default)]
+    pub estilo: crate::render::estilo::Estilo,
+    /// [maqueta] Desenfoque de maqueta (tilt-shift) con la cámara alta, solo con la Maqueta.
+    #[serde(default = "si")]
+    pub desenfoque_maqueta: bool,
 }
 
 fn cien() -> u32 {
@@ -420,6 +427,8 @@ impl Default for Settings {
             fundido: true,
             ssao: false,
             escala_render: 100,
+            estilo: Default::default(), // [maqueta]
+            desenfoque_maqueta: true,
         }
     }
 }

@@ -898,6 +898,18 @@ impl Menu {
                     ui.checkbox(&mut d.ssao, "Oclusión lejana").on_hover_text("Sombrea valles, pies de cerro y la base de la ciudad a lo lejos (una pasada a media resolución)");
                 });
                 ui.end_row();
+                // [maqueta] Estilo visual (docs/sistemas/estilo-maqueta.md).
+                ui.label("Estilo visual");
+                ui.horizontal(|ui| {
+                    use crate::render::estilo::Estilo;
+                    for (v, tip) in [(Estilo::Maqueta, "Estilizado pero fiel: paleta limpia, luz cálida, sombras suaves y menos ruido a lo lejos; los mismos edificios y materiales"), (Estilo::Realista, "El aspecto de antes, con todo el detalle y el desgaste de cada material")] {
+                        if ui.selectable_label(d.estilo == v, v.nombre()).on_hover_text(tip).clicked() {
+                            d.estilo = v;
+                        }
+                    }
+                    ui.add_enabled(d.estilo.maqueta(), egui::Checkbox::new(&mut d.desenfoque_maqueta, "Desenfoque de maqueta")).on_hover_text("Con la cámara alta, arriba y abajo de la imagen se desenfocan como en una foto de una maqueta (una pasada de pantalla)");
+                });
+                ui.end_row();
                 ui.label("Escala de render");
                 ui.horizontal(|ui| {
                     for v in crate::render::escala::ESCALAS {

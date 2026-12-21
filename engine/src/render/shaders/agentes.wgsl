@@ -15,6 +15,7 @@ struct Globals {
     sky_horizon: vec4<f32>,
     params: vec4<f32>, // x: niebla, y: noche, z: tiempo, w: luz ambiente
     extra: vec4<f32>,
+    estilo: vec4<f32>, // [maqueta] x: Maqueta (1) o Realista (0)
 };
 @group(0) @binding(0) var<uniform> g: Globals;
 // Mapa de sombras en cascadas y `shadow()`: sombras.wgsl (se antepone a este archivo).
@@ -144,7 +145,7 @@ fn fs_main(v: VOut) -> @location(0) vec4<f32> {
     let s = (pow(cs, 6.0) * 0.6 + pow(cs, 2.0) * 0.12 * (0.6 + 0.4 * (1.0 - max(g.sun_dir.y, 0.0)))) * (1.0 - g.params.y);
     let fog_c = mix(g.sky_horizon.rgb, g.sky_horizon.rgb * 0.55 + g.sun_color.rgb * 0.45, s);
     col = mix(col, fog_c, clamp(fog, 0.0, 0.88));
-    return vec4(curva_tonal(col), 1.0);
+    return vec4(curva_tonal(gradacion(col)), 1.0);
 }
 
 // Curva tonal suave: hasta 0,75 de luminancia, un contraste leve en los medios ([render]: las

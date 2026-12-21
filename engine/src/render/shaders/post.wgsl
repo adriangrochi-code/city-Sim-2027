@@ -19,6 +19,7 @@ struct Globals {
     sky_horizon: vec4<f32>,
     params: vec4<f32>,
     extra: vec4<f32>,
+    estilo: vec4<f32>, // [maqueta] x: Maqueta (1) o Realista (0)
 };
 // screen: ancho y alto de la imagen de la escena (px), píxeles por unidad de tangente (foco), 0.
 struct Post {
@@ -76,7 +77,9 @@ fn fs_ssao(f: FOut) -> @location(0) vec4<f32> {
     let p = world_at(pf, d0);
     let dist = distance(p, g.cam_pos.xyz);
     // De cerca manda la oclusión por vértice; lo lejano se funde con la niebla.
-    let lejos = smoothstep(100.0, 200.0, dist);
+    // [maqueta] Con la Maqueta también de cerca, con radio chico: oclusión de contacto.
+    let maq = g.estilo.x > 0.5;
+    let lejos = select(smoothstep(100.0, 200.0, dist), mix(0.8, 1.0, smoothstep(100.0, 200.0, dist)), maq);
     let fog = clamp(1.0 - exp(-dist * g.params.x), 0.0, 0.88);
     let peso = lejos * (1.0 - fog);
     if (peso < 0.01) {
@@ -93,7 +96,7 @@ fn fs_ssao(f: FOut) -> @location(0) vec4<f32> {
     if (dot(n, g.cam_pos.xyz - p) < 0.0) {
         n = -n;
     }
-    let r = max(2.0, 0.025 * dist);
+    let r = select(max(2.0, 0.025 * dist), max(mix(1.2, 2.0, smoothstep(40.0, 150.0, dist)), 0.025 * dist), maq);
     let r_px = clamp(r / dist * post.screen.z, 2.0, 64.0);
     let giro = hash2(vec2<u32>(hp)) * 6.2831853;
     var occ = 0.0;
@@ -201,4 +204,24 @@ fn fs_rcas(f: FOut) -> @location(0) vec4<f32> {
     let lobe = max(-0.1875, min(max(lobe_rgb.r, max(lobe_rgb.g, lobe_rgb.b)), 0.0)) * exp2(-0.2);
     let c = (lobe * (b + d + fr + h) + e) / (4.0 * lobe + 1.0);
     return vec4(clamp(c, vec3(0.0), vec3(1.0)), 1.0);
+}
+
+// [maqueta] Desenfoque de maqueta (tilt-shift): la franja central nítida, arriba y abajo
+// desenfocado con 12 lecturas en disco de radio `post.screen.z` px (a la escala de la escena).
+@fragment
+fn fs_tilt(f: FOut) -> @location(0) vec4<f32> {
+    let size = post.screen.xy;
+    let uv = f.pos.xy / size;
+    let c0 = textureSampleLevel(src_tex, src_samp, uv, 0.0).rgb;
+    let k = post.screen.z * smoothstep(0.12, 0.48, abs(uv.y - 0.56));
+    if (k < 0.35) {
+        return vec4(c0, 1.0);
+    }
+    var acc = c0;
+    for (var i = 0; i < 12; i++) {
+        let a = f32(i) * 2.3999632;
+        let rad = sqrt((f32(i) + 0.5) / 12.0) * k;
+        acc += textureSampleLevel(src_tex, src_samp, uv + vec2(cos(a), sin(a)) * rad / size, 0.0).rgb;
+    }
+    return vec4(acc / 13.0, 1.0);
 }

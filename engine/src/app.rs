@@ -753,6 +753,7 @@ pub fn apply_knobs(k: &crate::autoajuste::Perillas, streamer: &mut crate::stream
     // (preset Mínimo, o el auto-ajuste en el piso) no se dibuja su mapa (cuesta ~7 % del cuadro
     // en lavapipe, casi todo fijo: limpiar el mapa de 2048² y leerlo en cada píxel).
     r.sombra_agentes = k.sombras > 0;
+    r.efectos_maqueta = k.sombras > 0; // [maqueta] en el piso, sin desenfoque de maqueta
     streamer.set_ring(k.anillo());
     streamer.set_active_levels(k.niveles);
     if streamer.concurrency() != k.hilos.min(streamer.threads()).max(1) {
