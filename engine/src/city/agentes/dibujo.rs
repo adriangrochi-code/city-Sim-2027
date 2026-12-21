@@ -200,7 +200,35 @@ pub fn modelo(out: &mut Vec<Caja>, tipo: Tipo, base: glam::Vec3, giro: f32, ropa
             poner(out, &CABALLO, base, giro, -1.2, ropa, pelaje);
             poner(out, &JINETE, base, giro, -1.2, ropa, pelaje);
         }
+        // [epoca4] Auto (carrocería del color del "pelaje" sorteado, techo y ruedas oscuras) y
+        // ómnibus crema con la franja.
+        Tipo::Auto => {
+            let carroceria = AUTOS[pelaje_i(pelaje) % AUTOS.len()];
+            let piezas: [Pieza; 4] = [
+                ([0.0, 0.3, 0.0], [1.7, 0.6, 4.2], Tinte::Fijo(carroceria)),
+                ([0.0, 0.9, -0.4], [1.5, 0.65, 2.0], Tinte::Fijo(carroceria)),
+                ([0.0, 0.0, 1.3], [1.75, 0.55, 0.6], Tinte::Fijo(OSCURO)),
+                ([0.0, 0.0, -1.3], [1.75, 0.55, 0.6], Tinte::Fijo(OSCURO)),
+            ];
+            poner(out, &piezas, base, giro, dz, ropa, pelaje);
+        }
+        Tipo::Omnibus => {
+            let piezas: [Pieza; 3] = [
+                ([0.0, 0.35, 0.0], [2.5, 2.5, 10.0], Tinte::Fijo([226, 214, 180])),
+                ([0.0, 0.35, 0.0], [2.55, 0.6, 10.05], Tinte::Fijo([150, 46, 40])),
+                ([0.0, 0.0, 0.0], [2.4, 0.4, 9.0], Tinte::Fijo(OSCURO)),
+            ];
+            poner(out, &piezas, base, giro, dz, ropa, pelaje);
+        }
     }
+}
+
+/// [epoca4] Colores de los autos de los años 30 [E: negro, bordó, verde y azul oscuros, crema].
+const AUTOS: [[u8; 3]; 6] = [[28, 28, 30], [92, 30, 34], [38, 62, 48], [36, 46, 78], [196, 186, 160], [70, 70, 74]];
+
+/// Índice del color sorteado (el del pelaje, para no agregar campos a los agentes).
+fn pelaje_i(c: [u8; 3]) -> usize {
+    (c[0] as usize * 7 + c[1] as usize * 3 + c[2] as usize) % 97
 }
 
 /// Lo que hace falta para vestir a los vecinos: la población (personas de verdad), los
@@ -360,6 +388,16 @@ pub fn detallado_con(out: &mut Vec<Caja>, tipo: Tipo, que: super::Proposito, bas
             pd.set(Parte::BrazoI, 0.0, -0.6);
             pd.set(Parte::BrazoD, 0.0, -0.6);
             emitir(out, b.persona(at, true), &pal, c + girar(Vec3::new(0.0, 20.0 * VOX, 11.0 * VOX), giro), giro, &pd, id);
+        }
+        // [epoca4] Autos y ómnibus: los modelos de micro-vóxeles, centrados medio largo atrás.
+        Tipo::Auto | Tipo::Omnibus => {
+            let m = if tipo == Tipo::Auto { Id::Auto } else { Id::Omnibus };
+            let largo = tipo.params().largo;
+            let mut pose = crate::detalle::Pose::default();
+            anim::ruedas(&mut pose, dist, 8.0 * VOX);
+            let c = en(Vec3::new(0.0, 0.0, -largo * 0.5));
+            emitir(out, b.objeto(m), &modelos::paleta(m, id), c, giro, &pose, id);
+            sombra(out, c, giro, if tipo == Tipo::Auto { [0.9, 2.2] } else { [1.3, 5.1] }, 130);
         }
     }
 }

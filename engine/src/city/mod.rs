@@ -774,7 +774,7 @@ impl City {
         if self.agentes.firma_muralla() != firma {
             self.agentes.set_muralla(firma, self.muralla_trazada(), self.portones_terminados());
         }
-        let ctx = agentes::Contexto { poblacion: self.poblacion.fundada.then_some(&self.poblacion), servicios: Some(&self.services), dias_de_lluvia: self.climate.last.rain_days, epidemia: self.services.epidemic.active() };
+        let ctx = agentes::Contexto { poblacion: self.poblacion.fundada.then_some(&self.poblacion), servicios: Some(&self.services), dias_de_lluvia: self.climate.last.rain_days, epidemia: self.services.epidemic.active(), motor: self.motor_por_dia() }; // [epoca4]
         self.agentes.tick_con(t, &self.net, &self.lots, self.plaza, &ctx, dt);
     }
 

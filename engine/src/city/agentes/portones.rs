@@ -116,7 +116,7 @@ pub fn revision(tipo: Tipo, cargada: bool, cabezas: u16, sorteo: f32) -> (f32, f
     let (min, reales) = match tipo {
         Tipo::APie => (r.a_pie, d.a_pie),
         Tipo::Jinete => (r.jinete, d.jinete),
-        Tipo::Carro => (r.carro, d.carro),
+        Tipo::Carro | Tipo::Auto | Tipo::Omnibus => (r.carro, d.carro), // [epoca4]
         Tipo::Carreta if cargada => (r.carreta_cargada_min + (r.carreta_cargada_max - r.carreta_cargada_min) * sorteo, d.carreta_cargada),
         Tipo::Carreta => (r.carreta_vacia, d.carreta_vacia),
         Tipo::Arreo => (r.arreo_por_cabeza * cabezas as f32, d.arreo_por_cabeza * cabezas as f32),

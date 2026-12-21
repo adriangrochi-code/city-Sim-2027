@@ -467,6 +467,9 @@ pub enum Quien {
     Aguador(u32, u8),
     /// [ia] Un sereno de un puesto (id del servicio), su número y si es la ronda de encender.
     Sereno(u32, u8, bool),
+    /// [epoca4] Un auto (de una casa a un comercio o a otra casa) y un ómnibus de línea.
+    Auto,
+    Omnibus,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -611,6 +614,8 @@ pub struct Contexto<'a> {
     /// Días de lluvia del mes (para sortear si llueve hoy).
     pub dias_de_lluvia: f32,
     pub epidemia: bool,
+    /// [epoca4] Autos y ómnibus por día (época 4; `City::motor_por_dia`).
+    pub motor: [u16; 2],
 }
 
 /// Versión de la red de calles vista (cambia al agregar o quitar tramos).
@@ -652,6 +657,8 @@ pub struct Agentes {
     pulperias: Vec<(u32, Vec2)>,
     dias_de_lluvia: f32,
     epidemia: bool,
+    /// [epoca4] Autos y ómnibus por día.
+    motor: [u16; 2],
     /// El último lanzamiento no salió porque había otro vehículo encima del punto de salida.
     bloqueado: bool,
     /// [ia] Puestos de aguadores y de serenos (derivado de los servicios; no se guarda).
@@ -685,7 +692,7 @@ impl std::fmt::Debug for Agentes {
 /// Lo que se ve de un tramo de calle.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct InfoTramo {
-    pub por_tipo: [u32; 5],
+    pub por_tipo: [u32; Tipo::TODOS.len()], // [epoca4]
     /// Tiempo de paso medido en cada sentido y el libre (s del reloj simulado).
     pub medido: [f32; 2],
     pub libre: f32,
@@ -770,6 +777,7 @@ impl Agentes {
             pulperias: Vec::new(),
             dias_de_lluvia: 0.0,
             epidemia: false,
+            motor: [0, 0], // [epoca4]
             bloqueado: false,
             oficios: Default::default(),
             corrillos: Default::default(),
@@ -818,8 +826,8 @@ impl Agentes {
     }
 
     /// Cuántos hay en la calle de cada tipo (orden de [`Tipo::TODOS`]).
-    pub fn en_la_calle(&self) -> [u32; 5] {
-        let mut n = [0; 5];
+    pub fn en_la_calle(&self) -> [u32; Tipo::TODOS.len()] {
+        let mut n = [0; Tipo::TODOS.len()]; // [epoca4]
         for a in &self.e.agentes {
             n[a.tipo as usize] += 1;
         }
@@ -933,6 +941,7 @@ impl Agentes {
         }
         self.dias_de_lluvia = ctx.dias_de_lluvia;
         self.epidemia = ctx.epidemia;
+        self.motor = ctx.motor; // [epoca4]
         self.preparar(t, net, pc, angle);
         if let Some(s) = ctx.servicios {
             self.actualizar_oficios(s, lots); // [ia]
@@ -1290,6 +1299,14 @@ impl Agentes {
                 ag.push(Programado { hora: 7.0 + r.f() * 8.0, quien: Quien::Carro, que: Proposito::Reparto });
             }
         }
+        // [epoca4] Autos (de 7 a 21) y ómnibus (de 6 a 22), los domingos la mitad.
+        let div = if domingo { 2 } else { 1 };
+        for _ in 0..self.motor[0] / div {
+            ag.push(Programado { hora: 7.0 + r.f() * 14.0, quien: Quien::Auto, que: Proposito::Paseo });
+        }
+        for _ in 0..self.motor[1] / div {
+            ag.push(Programado { hora: 6.0 + r.f() * 16.0, quien: Quien::Omnibus, que: Proposito::Paseo });
+        }
         self.e.azar = r.state();
         // Arreos: unos por semana (por contador: el mismo día tiene siempre los mismos).
         let tr = &datos::datos().tropas;
@@ -1419,6 +1436,31 @@ impl Agentes {
                 }
                 Quien::Arreo => {
                     self.lanzar_arreo(net);
+                }
+                // [epoca4] Autos: de una casa a un comercio (o a otra casa). Ómnibus: entre dos
+                // solares lejos uno del otro, por las calles (sin paradas todavía).
+                Quien::Auto | Quien::Omnibus => {
+                    let omni = p.quien == Quien::Omnibus;
+                    let casas: Vec<Vec2> = lots.lots.values().filter(|l| l.level > 0 && l.kind() == Some(ZoneKind::Residencial)).map(frente).collect();
+                    let tiendas: Vec<Vec2> = lots.lots.values().filter(|l| l.level > 0 && l.kind() == Some(ZoneKind::Comercial)).map(frente).collect();
+                    if casas.len() < 2 {
+                        continue;
+                    }
+                    let a = casas[self.azar_u(casas.len() as u32) as usize];
+                    let destinos = if omni || tiendas.is_empty() { &casas } else { &tiendas };
+                    let mut b = destinos[self.azar_u(destinos.len() as u32) as usize];
+                    if omni {
+                        // El ómnibus cruza la ciudad: el más lejano de unos sorteos.
+                        for _ in 0..4 {
+                            let q = casas[self.azar_u(casas.len() as u32) as usize];
+                            if q.distance(a) > b.distance(a) {
+                                b = q;
+                            }
+                        }
+                    }
+                    let c = (self.azar_u(12) as u8, self.azar_u(APELLIDOS.len() as u32) as u8);
+                    let sem = self.azar_u(100_000);
+                    self.lanzar(net, if omni { Tipo::Omnibus } else { Tipo::Auto }, a, b, None, Proposito::Paseo, sem, 1, c);
                 }
                 // [ia]
                 Quien::Aguador(sid, j) => {
@@ -2364,6 +2406,8 @@ impl Agentes {
                     Tipo::Jinete => "jinete",
                     Tipo::APie => "caminante",
                     Tipo::Arreo => "arreo de ganado",
+                    Tipo::Auto => "automóvil",      // [epoca4]
+                    Tipo::Omnibus => "ómnibus de línea", // [epoca4]
                 })
             }
         };
