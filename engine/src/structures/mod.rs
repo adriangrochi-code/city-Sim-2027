@@ -16,6 +16,7 @@ pub mod casas;
 pub mod colonial;
 pub mod epoca2;
 pub mod epoca3; // [epoca3]
+pub mod epoca4; // [epoca4]
 pub mod estilo;
 pub mod scenes;
 

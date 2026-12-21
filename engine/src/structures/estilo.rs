@@ -55,6 +55,9 @@ pub struct Contexto {
     /// La conversión no cambia la fachada: la casa vieja queda, con sus piezas en el patio.
     #[serde(default)]
     pub conventillo: u16,
+    /// [epoca4] El solar mira a la rambla (los edificios en altura de la costa).
+    #[serde(default)]
+    pub costa: bool,
 }
 
 /// Tradición constructiva según el origen de la familia (ver [`RASGOS`]). Es un ajuste de
@@ -395,6 +398,8 @@ pub struct Estilo {
     pub remate: u8,
     /// Año en que la casa pasó a conventillo (0 = nunca).
     pub conventillo: u16,
+    /// [epoca4] Tipo del kit de la época 4 (`epoca4::tipo4`; 0 = no es de la época 4).
+    pub e4: u8,
     pub seed: u64,
 }
 
@@ -537,6 +542,7 @@ pub fn estilo(ctx: &Contexto, m_real: &MaterialesObra, uso: Uso, nivel: u8, alta
     let anio = if ctx.epoca >= 1 { anio.max(ANIO_CIUDAD_NUEVA) } else { anio };
     // [epoca3] Y las de la época 3, las de la suya.
     let anio = if ctx.epoca >= 2 { anio.max(super::epoca3::ANIO_INMIGRACION) } else { anio };
+    let anio = if ctx.epoca >= 3 { anio.max(super::epoca4::ANIO_ART_DECO) } else { anio }; // [epoca4]
     let per = periodo(anio);
     let s = seed ^ (ctx.giro as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0xE57110;
     let mut r = Rng::new(s);
@@ -771,6 +777,7 @@ pub fn estilo(ctx: &Contexto, m_real: &MaterialesObra, uso: Uso, nivel: u8, alta
         palmera: false,
         reforma: 0,
         e3: 0,
+        e4: 0, // [epoca4]
         remate: 0,
         conventillo: ctx.conventillo,
         seed: s,
@@ -999,6 +1006,11 @@ pub fn estilo(ctx: &Contexto, m_real: &MaterialesObra, uso: Uso, nivel: u8, alta
         // neoclásica) y le pone su tipología, sus colores y sus remates.
         if ctx.epoca >= 2 {
             super::epoca3::estilo3(&mut e, m, ctx, &mut r, nivel, alta);
+        }
+        // [epoca4] La época 4 dibuja sus tipos propios (chalet, racionalista, apartamentos art
+        // déco, edificio en altura, garaje).
+        if ctx.epoca >= 3 {
+            super::epoca4::estilo4(&mut e, ctx, &mut r, nivel, alta);
         }
     } else if ctx.reforma > 0 {
         // Casa vieja modernizada en el lugar: la misma planta (todo lo de arriba sale igual),
@@ -1264,6 +1276,9 @@ impl Estilo {
         // [epoca3] Los tipos de la época 3 y el conventillo.
         if self.conventillo > 0 {
             return format!("conventillo: casa vieja dividida en piezas desde {}", self.conventillo);
+        }
+        if let Some(n) = super::epoca4::nombre4(self) {
+            return n; // [epoca4]
         }
         if let Some(n) = super::epoca3::nombre3(self) {
             return n;

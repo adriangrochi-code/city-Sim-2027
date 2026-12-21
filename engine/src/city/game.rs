@@ -797,6 +797,12 @@ impl Game {
                     e.extend(ed);
                     aviso
                 }),
+                // [epoca4]
+                Order::PasarEpoca4(c) => self.city.pasar_epoca4(t, c, false).map(|(ed, aviso)| {
+                    e.extend(ed);
+                    aviso
+                }),
+                Order::TramoRambla => self.city.empezar_tramo(),
                 Order::Reforma(id, r) => self.city.rehabilitar(t, id, r, true).map(|ed| {
                     e.extend(ed);
                     format!("{}: hecho", r.nombre())

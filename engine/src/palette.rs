@@ -132,7 +132,12 @@ pub const AMARILLO_PALIDO: Mat = 92;
 pub const CELESTE_GASTADO: Mat = 93;
 /// Cúpulas y mansardas de pizarra o cobre verde (#5E8C7E).
 pub const COBRE_VERDE: Mat = 94;
-pub const COUNT: usize = 95;
+// [epoca4] Época 4, Art Déco y Rambla. Con este lugar la paleta de la GPU (96) queda llena:
+// para ampliarla, ver `docs/sistemas/arquitectura-epoca4.md` §2 (los ids son estables y se
+// agregan al final, así las partidas guardadas no cambian).
+/// Asfalto de la avenida de la rambla, las estaciones de servicio y los garajes (#3C3C3E).
+pub const ASFALTO: Mat = 95;
+pub const COUNT: usize = 96;
 
 /// Color base (sRGB) de cada material. El agua no es un vóxel: es una superficie aparte.
 pub const COLORS: [[u8; 3]; COUNT] = [
@@ -231,6 +236,7 @@ pub const COLORS: [[u8; 3]; COUNT] = [
     [230, 212, 158], // [epoca3] amarillo pálido
     [169, 193, 201], // [epoca3] celeste gastado
     [94, 140, 126],  // [epoca3] cobre verde / pizarra
+    [60, 60, 62],    // [epoca4] asfalto
 ];
 
 /// ¿El material deja ver la luz de una vela de noche? (reservado para el ciclo día/noche)

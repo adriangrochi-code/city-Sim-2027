@@ -27,6 +27,7 @@ pub(super) struct Frente {
 pub fn construir(t: &TerrainGen, e: &mut Edits, f: &Frame, es: &Estilo) {
     let frente = match es.tipo {
         // [epoca3] Los tipos propios de la época 3 (casa standard, edificio de renta).
+        _ if super::epoca4::propio(es) => super::epoca4::construir4(t, e, f, es), // [epoca4]
         _ if super::epoca3::propio(es) => super::epoca3::construir3(t, e, f, es),
         Tipo::RanchoCuero => rancho_cuero(t, e, f, es),
         Tipo::Rancho => rancho(t, e, f, es),
@@ -35,6 +36,7 @@ pub fn construir(t: &TerrainGen, e: &mut Edits, f: &Frame, es: &Estilo) {
         Tipo::Quinta => quinta(t, e, f, es),
     };
     super::epoca3::detalles3(e, f, es); // [epoca3] toldos, letreros y ropa tendida
+    super::epoca4::detalles4(e, f, es); // [epoca4] toldos, letreros y macetas
     envejecer(e, f, es);
     if let Some(fr) = frente {
         manchas_gargolas(e, es, &fr);

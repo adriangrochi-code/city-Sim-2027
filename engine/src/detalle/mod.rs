@@ -456,10 +456,17 @@ pub enum Id {
     Cancel,
     /// Poyo: banco de piedra o de material junto a la puerta.
     BancoPiedra,
+    // [epoca4] Época 4, Art Déco y Rambla.
+    /// Auto particular de los años 30 a 50 (4,2 m), de colores.
+    Auto,
+    /// Ómnibus urbano de 10 m, crema con la franja de color.
+    Omnibus,
+    /// Surtidor de nafta de la estación de servicio, con el globo arriba.
+    Surtidor,
 }
 
 impl Id {
-    pub const TODOS: [Id; 42] = [
+    pub const TODOS: [Id; 45] = [
         Id::Caballo,
         Id::CaballoEnsillado,
         Id::Vaca,
@@ -502,6 +509,9 @@ impl Id {
         Id::PostigoAbierto,
         Id::Cancel,
         Id::BancoPiedra,
+        Id::Auto, // [epoca4]
+        Id::Omnibus,
+        Id::Surtidor,
     ];
 }
 

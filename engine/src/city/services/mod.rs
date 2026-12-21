@@ -84,6 +84,12 @@ pub enum Kind {
     CocherasTranvia,
     HotelInmigrantes,
     PuertoModerno,
+    // --- [epoca4] Época 4, Art Déco y Rambla (ver `city::epocas::epoca4`) ---
+    GranEdificio,
+    Cine,
+    EstacionServicio,
+    EstacionOmnibus,
+    HotelRambla,
 }
 
 /// Época desde la que se puede levantar cada servicio.
@@ -92,6 +98,7 @@ pub fn epoca_de(k: Kind) -> super::poblacion::Epoca {
     match k {
         Kind::UsinaGas | Kind::Teatro | Kind::AguaCorriente | Kind::Colector => Epoca::CiudadNueva,
         Kind::Estacion | Kind::UsinaElectrica | Kind::CocherasTranvia | Kind::HotelInmigrantes | Kind::PuertoModerno => Epoca::Inmigracion, // [epoca3]
+        Kind::GranEdificio | Kind::Cine | Kind::EstacionServicio | Kind::EstacionOmnibus | Kind::HotelRambla => Epoca::ArtDeco, // [epoca4]
         _ => Epoca::Colonial,
     }
 }
@@ -155,7 +162,7 @@ pub struct Info {
     pub plazas: i32,
 }
 
-pub const CATALOG: [Info; 34] = [
+pub const CATALOG: [Info; 39] = [
     Info { kind: Kind::Pozo, name: "Pozo de balde", key: "pozo", desc: "Agua de pozo para unas 60 personas cercanas. Calidad regular; los talleres cercanos la ensucian.", cost: 400, ladrillos: 0.0, piedra: 20.0, upkeep: 4, cap: 60, quality: 0.7, radius: 110.0, fire_reach: 140.0, size: (5.0, 5.0), frame: (10, 10), builder: colonial::pozo, grupo: Grupo::Agua, plazas: 0 },
     Info { kind: Kind::Aljibe, name: "Aljibe público", key: "aljibe", desc: "Junta el agua de lluvia de los techos en una cisterna. Buena agua para unas 160 personas; en la sequía rinde menos.", cost: 1500, ladrillos: 60.0, piedra: 20.0, upkeep: 12, cap: 160, quality: 1.0, radius: 170.0, fire_reach: 180.0, size: (10.0, 10.0), frame: (20, 20), builder: colonial::aljibe_publico, grupo: Grupo::Agua, plazas: 0 },
     Info { kind: Kind::Aguadores, name: "Puesto de aguadores", key: "aguadores", desc: "Los aguadores llenan sus pipas en un arroyo o manantial y las reparten en carro por las calles: llegan lejos, pero solo a donde llega la calle.", cost: 2500, ladrillos: 30.0, piedra: 0.0, upkeep: 30, cap: 360, quality: 0.9, radius: 1100.0, fire_reach: 450.0, size: (14.0, 18.0), frame: (28, 36), builder: colonial::puesto_aguadores, grupo: Grupo::Agua, plazas: 0 },
@@ -199,6 +206,12 @@ pub const CATALOG: [Info; 34] = [
     Info { kind: Kind::CocherasTranvia, name: "Cocheras de tranvía", key: "cocheras_tranvia", desc: "Época 3. Base de una línea de tranvías por las calles: primero de caballos, y eléctrica cuando hay usina. La gente quiere vivir cerca de la línea: sube el valor del suelo a lo largo y la ciudad crece hacia donde llega. (En Montevideo, el tranvía a caballo es de 1868 y el eléctrico, de 1906.)", cost: 12000, ladrillos: 300.0, piedra: 40.0, upkeep: 50, cap: 0, quality: 0.0, radius: 2500.0, fire_reach: 0.0, size: (40.0, 30.0), frame: (80, 60), builder: epoca3::cocheras_tranvia, grupo: Grupo::Otros, plazas: 0 },
     Info { kind: Kind::HotelInmigrantes, name: "Hotel de inmigrantes", key: "hotel_inmigrantes", desc: "Época 3. Recibe a los recién llegados mientras buscan casa y trabajo: llegan más familias por el puerto y hay menos gente sin techo (y menos conventillos). Uno por ciudad, cerca del puerto. (En Montevideo abrió en 1908.)", cost: 9000, ladrillos: 300.0, piedra: 40.0, upkeep: 60, cap: 0, quality: 0.0, radius: 0.0, fire_reach: 0.0, size: (36.0, 24.0), frame: (72, 48), builder: epoca3::hotel_inmigrantes, grupo: Grupo::Otros, plazas: 300 },
     Info { kind: Kind::PuertoModerno, name: "Puerto moderno", key: "puerto_moderno", desc: "Época 3. El gran proyecto de la época: muelle de piedra, grúas de pórtico, vías y depósitos de chapa. Los barcos grandes atracan sin lanchas: más comercio, más llegadas y frigoríficos. Uno por ciudad, sobre la costa. (El puerto de Montevideo se inauguró el 25 de agosto de 1909.)", cost: 60000, ladrillos: 400.0, piedra: 900.0, upkeep: 150, cap: 0, quality: 0.0, radius: 0.0, fire_reach: 0.0, size: (60.0, 40.0), frame: (120, 80), builder: epoca3::puerto_moderno, grupo: Grupo::Otros, plazas: 0 },
+    // [epoca4] Época 4, Art Déco y Rambla (ver `city::epocas::epoca4` y docs/epocas/04-art-deco-rambla.md).
+    Info { kind: Kind::GranEdificio, name: "Gran edificio de la plaza", key: "gran_edificio", desc: "Época 4. El rascacielos de la ciudad: basamento de once pisos, torre escalonada y un faro arriba. Sube el valor del suelo alrededor y se ve desde todo el río. Uno por ciudad, cerca de la plaza. (El Palacio Salvo de Montevideo, de Mario Palanti, se inauguró en 1928 con unos 100 m: fue el más alto de América Latina hasta 1934.)", cost: 80000, ladrillos: 900.0, piedra: 300.0, upkeep: 90, cap: 0, quality: 0.0, radius: 500.0, fire_reach: 0.0, size: (30.0, 40.0), frame: (60, 80), builder: crate::structures::epoca4::gran_edificio, grupo: Grupo::Otros, plazas: 0 },
+    Info { kind: Kind::Cine, name: "Cine", key: "cine", desc: "Época 4. Sala art déco con marquesina y letrero luminoso: las funciones llenan la calle de noche y sube un poco el valor del suelo y el ánimo alrededor.", cost: 14000, ladrillos: 350.0, piedra: 40.0, upkeep: 40, cap: 0, quality: 0.0, radius: 300.0, fire_reach: 0.0, size: (20.0, 36.0), frame: (40, 72), builder: crate::structures::epoca4::cine, grupo: Grupo::Otros, plazas: 0 },
+    Info { kind: Kind::EstacionServicio, name: "Estación de servicio", key: "estacion_servicio", desc: "Época 4. Surtidores de nafta bajo un alero, un despacho curvo y el taller: con cada una salen más autos a la calle. (ANCAP, la empresa estatal de combustibles, se creó en 1931.)", cost: 6000, ladrillos: 120.0, piedra: 10.0, upkeep: 20, cap: 0, quality: 0.0, radius: 0.0, fire_reach: 0.0, size: (20.0, 20.0), frame: (40, 40), builder: crate::structures::epoca4::estacion_servicio, grupo: Grupo::Otros, plazas: 0 },
+    Info { kind: Kind::EstacionOmnibus, name: "Estación de ómnibus", key: "estacion_omnibus", desc: "Época 4. Cocheras y boletería de las líneas de ómnibus: recorren las calles y la rambla, más rápidos que el tranvía y sin rieles. Una por ciudad. (En Montevideo, CUTCSA se fundó en 1937.)", cost: 15000, ladrillos: 300.0, piedra: 30.0, upkeep: 60, cap: 0, quality: 0.0, radius: 0.0, fire_reach: 0.0, size: (30.0, 25.0), frame: (60, 50), builder: crate::structures::epoca4::estacion_omnibus, grupo: Grupo::Otros, plazas: 0 },
+    Info { kind: Kind::HotelRambla, name: "Hotel de la rambla", key: "hotel_rambla", desc: "Época 4. Hotel de balcones frente al agua: cobra turismo cada mes según los tramos de rambla abiertos; si un colector desagua cerca, la playa está sucia y rinde la mitad. Va junto a la rambla.", cost: 22000, ladrillos: 500.0, piedra: 60.0, upkeep: 50, cap: 0, quality: 0.0, radius: 0.0, fire_reach: 0.0, size: (30.0, 20.0), frame: (60, 40), builder: crate::structures::epoca4::hotel_rambla, grupo: Grupo::Otros, plazas: 0 },
     Info { kind: Kind::Imprenta, name: "Imprenta", key: "imprenta", desc: "Prensa de madera, tipos y papel para bandos, almanaques, cartillas y una gaceta con los precios corrientes. Una por ciudad, cerca de la plaza.", cost: 3000, ladrillos: 50.0, piedra: 0.0, upkeep: 0, cap: 0, quality: 0.0, radius: 0.0, fire_reach: 0.0, size: (10.0, 14.0), frame: (20, 28), builder: colonial::imprenta, grupo: Grupo::Otros, plazas: 0 },
 ];
 
@@ -268,6 +281,10 @@ pub enum Order {
     PasarEpoca(super::epocas::Muralla),
     /// [epoca3] Pasar a la época 3 con la decisión del ferrocarril.
     PasarEpoca3(super::epocas::epoca3::Ferrocarril),
+    /// [epoca4] Pasar a la época 4 con la decisión de la costanera.
+    PasarEpoca4(super::epocas::epoca4::Costanera),
+    /// [epoca4] Empezar la obra del tramo siguiente de la rambla.
+    TramoRambla,
     /// Reformar una casa vieja (pagado por la ciudad; ver `epocas::rehabilitar`).
     Reforma(u32, super::epocas::rehabilitar::Reforma),
 }
@@ -446,6 +463,9 @@ impl Services {
             * if self.count(Kind::Estacion) > 0 { 1.1 } else { 1.0 }
             * if self.count(Kind::HotelInmigrantes) > 0 { 1.2 } else { 1.0 }
             * if self.count(Kind::PuertoModerno) > 0 { 1.25 } else { 1.0 }
+            // [epoca4] El gran edificio y los cines hacen a la ciudad más atractiva.
+            * if self.count(Kind::GranEdificio) > 0 { 1.05 } else { 1.0 }
+            * if self.count(Kind::Cine) > 0 { 1.05 } else { 1.0 }
     }
 
     /// Mantenimiento mensual de los servicios, el muelle y la muralla.
@@ -692,6 +712,10 @@ impl City {
             Kind::PuertoModerno if !near_coast(t, c, 120.0) => return Some("El puerto moderno va sobre la costa (a menos de 120 m)".into()),
             // El muelle (el fondo del puerto) tiene que dar al agua.
             Kind::PuertoModerno if !near_coast(t, c - f * (inf.size.1 * 0.5 + 6.0), 100.0) => return Some("El muelle del puerto tiene que dar al agua: la calle del lado de tierra".into()),
+            // [epoca4]
+            Kind::GranEdificio | Kind::EstacionOmnibus if self.services.count(k) > 0 => return Some(format!("La ciudad ya tiene {}", inf.name.to_lowercase())),
+            Kind::GranEdificio if !far(500.0) => return Some("El gran edificio va en el centro, a menos de 500 m de la plaza".into()),
+            Kind::HotelRambla if !self.distancia_rambla(c).is_some_and(|d| d < 80.0) => return Some("El hotel va frente a la rambla (a menos de 80 m de un tramo abierto)".into()),
             Kind::HotelInmigrantes if !self.services.port.pier.as_ref().is_some_and(|p| p.land.distance(c) < 1200.0) && self.services.count(Kind::PuertoModerno) == 0 => return Some("El hotel de inmigrantes va cerca del puerto (a menos de 1,2 km del muelle)".into()),
             _ => {}
         }
@@ -932,6 +956,7 @@ impl City {
         }
         self.ensanche_rebuild(t, e);
         self.epoca3_rebuild(t, e); // [epoca3] faroles eléctricos, rieles y postes del tranvía
+        self.rambla_rebuild(t, e); // [epoca4] el paseo de los tramos abiertos
         self.port_rebuild(t, e);
         self.walls_rebuild(t, e);
         // Escuelas, salud y delito de cada solar (derivados: no se guardan); recursos,
@@ -997,6 +1022,7 @@ impl City {
             }
             Kind::Teatro => out.push("Sube el valor del suelo alrededor y atrae a las familias ricas".into()),
             Kind::Estacion | Kind::UsinaElectrica | Kind::CocherasTranvia | Kind::HotelInmigrantes | Kind::PuertoModerno => out.extend(self.lineas_epoca3(b.kind)), // [epoca3]
+            Kind::GranEdificio | Kind::Cine | Kind::EstacionServicio | Kind::EstacionOmnibus | Kind::HotelRambla => out.extend(self.lineas_epoca4(b.kind)), // [epoca4]
             Kind::Lazareto => out.push(format!("En cuarentena: {} personas", self.services.epidemic.quarantined_now())),
             Kind::Chacra => out.push(format!("Trigo y maíz: {} raciones al año (año normal)", (CHACRA_GRAIN_YEAR * b.rinde.max(0.0)) as i32)),
             Kind::Estancia => {

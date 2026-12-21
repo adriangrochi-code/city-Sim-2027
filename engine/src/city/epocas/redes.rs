@@ -79,6 +79,7 @@ impl City {
             }
         }
         self.luces_electricas(c, radio, &mut v); // [epoca3]
+        self.luces_rambla(c, radio, &mut v); // [epoca4]
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
         v.truncate(max);
         v.into_iter().map(|x| x.1).collect()

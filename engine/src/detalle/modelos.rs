@@ -153,6 +153,25 @@ pub fn paleta(id: Id, semilla: u32) -> Paleta {
             set(r::CAPA, [[160, 154, 142], [214, 208, 194], [150, 120, 96]][(s % 3) as usize]);
             set(r::ACENTO, [[130, 124, 114], [184, 178, 166], [124, 98, 78]][(s % 3) as usize]);
         }
+        // [epoca4] Autos negros, verde oscuro, bordó, gris, beige y azul; ómnibus crema con
+        // franja de color; surtidores rojos [E].
+        Id::Auto => {
+            set(r::CAPA, [[34, 34, 36], [44, 70, 56], [104, 36, 40], [130, 132, 132], [196, 180, 146], [52, 70, 104]][(s % 6) as usize]);
+            set(r::ACENTO, [196, 198, 200]);
+            set(r::CLARO, [150, 172, 180]);
+            set(r::HIERRO, [30, 30, 30]);
+        }
+        Id::Omnibus => {
+            set(r::CAPA, [226, 214, 182]);
+            set(r::ACENTO, [[150, 46, 40], [44, 84, 120], [52, 100, 70]][(s % 3) as usize]);
+            set(r::CLARO, [150, 172, 180]);
+            set(r::HIERRO, [30, 30, 30]);
+        }
+        Id::Surtidor => {
+            set(r::CAPA, [176, 40, 36]);
+            set(r::CLARO, [240, 234, 220]);
+            set(r::HIERRO, [36, 34, 33]);
+        }
         Id::Carreta | Id::CarretaParada | Id::Carro | Id::CarroAguatero | Id::Picana | Id::BaldeEnMano => {
             let k = (s % 3) as usize;
             set(r::MADERA, [[118, 86, 56], [128, 98, 66], [104, 80, 58]][k]);
@@ -219,6 +238,9 @@ pub fn armar(id: Id) -> Modelo {
         Id::PostigoAbierto => postigo(true),
         Id::Cancel => cancel(),
         Id::BancoPiedra => banco_piedra(),
+        Id::Auto => auto(), // [epoca4]
+        Id::Omnibus => omnibus(),
+        Id::Surtidor => surtidor(),
     }
 }
 
@@ -1011,4 +1033,85 @@ fn banco_piedra() -> Modelo {
     l.caja(Fijo, r::CAPA, [-10, 0, 0], [10, 7, 6]);
     l.caja(Fijo, r::ACENTO, [-10, 7, 0], [10, 8, 7]);
     l.armar("poyo")
+}
+
+// [epoca4] Vehículos y piezas de la época 4 (ver `docs/sistemas/arquitectura-epoca4.md`).
+
+/// Ruedas negras con la taza clara, en los cuatro rincones.
+fn ruedas4(l: &mut Lienzo, x: i32, zs: [i32; 2], rad: i32) {
+    for &z in &zs {
+        for sx in [-x - 3, x] {
+            l.caja(Fijo, r::HIERRO, [sx, 0, z - rad], [sx + 3, rad * 2, z + rad]);
+            l.caja(Fijo, r::ACENTO, [if sx < 0 { sx } else { sx + 2 }, rad - 2, z - 2], [if sx < 0 { sx + 1 } else { sx + 3 }, rad + 2, z + 2]);
+        }
+    }
+}
+
+/// Auto de los años 30 a 50 (4,2 × 1,7 × 1,55 m): capó largo con la parrilla cromada, cabina
+/// redondeada con los vidrios, guardabarros marcados y el baúl; el origen es el suelo bajo el
+/// centro y el frente mira a +z.
+fn auto() -> Modelo {
+    let mut l = Lienzo::new([-14, 0, -34], [14, 26, 34]);
+    // Chasis y guardabarros.
+    l.caja(Fijo, r::CAPA, [-12, 4, -32], [12, 11, 33]);
+    for z in [-22, 20] {
+        l.caja(Fijo, r::CAPA, [-13, 6, z - 7], [13, 12, z + 7]);
+    }
+    // Capó y parrilla.
+    l.caja(Fijo, r::CAPA, [-10, 11, 10], [10, 15, 32]);
+    l.caja(Fijo, r::ACENTO, [-5, 5, 32], [5, 14, 34]);
+    for x in [-9, 7] {
+        l.caja(Fijo, r::CLARO, [x, 10, 31], [x + 2, 13, 34]);
+    }
+    // Cabina con los vidrios y el techo redondeado.
+    l.caja(Fijo, r::CAPA, [-11, 11, -16], [11, 22, 10]);
+    l.caja(Fijo, r::CLARO, [-12, 14, -13], [12, 20, 7]);
+    l.caja(Fijo, r::CLARO, [-9, 14, 9], [9, 20, 11]);
+    l.caja(Fijo, r::CLARO, [-8, 14, -17], [8, 19, -15]);
+    for z in [-3, 3] {
+        l.caja(Fijo, r::CAPA, [-12, 14, z], [12, 20, z + 1]);
+    }
+    l.caja(Fijo, r::CAPA, [-10, 22, -14], [10, 24, 8]);
+    // Baúl y paragolpes.
+    l.caja(Fijo, r::CAPA, [-11, 11, -32], [11, 15, -16]);
+    for z in [-34, 32] {
+        l.caja(Fijo, r::ACENTO, [-12, 4, z], [12, 6, z + 2]);
+    }
+    ruedas4(&mut l, 11, [-22, 20], 5);
+    l.armar("auto")
+}
+
+/// Ómnibus urbano de 10 × 2,5 × 3 m: caja crema con la franja de color abajo, la fila de
+/// ventanillas, el parabrisas partido, la puerta delantera y el techo; frente a +z.
+fn omnibus() -> Modelo {
+    let mut l = Lienzo::new([-21, 0, -82], [21, 50, 82]);
+    l.caja(Fijo, r::CAPA, [-20, 6, -80], [20, 46, 80]);
+    l.caja(Fijo, r::ACENTO, [-21, 6, -80], [21, 16, 80]);
+    l.caja(Fijo, r::ACENTO, [-21, 38, -80], [21, 40, 80]);
+    // Ventanillas entre parantes.
+    for z in (-74..70).step_by(16) {
+        l.caja(Fijo, r::CLARO, [-21, 24, z], [21, 37, z + 13]);
+    }
+    l.caja(Fijo, r::CLARO, [-17, 22, 79], [17, 38, 81]);
+    l.caja(Fijo, r::CAPA, [-1, 22, 79], [1, 38, 82]);
+    l.caja(Fijo, r::CLARO, [-17, 26, -81], [17, 37, -79]);
+    // La puerta delantera (lado derecho) y el techo.
+    l.caja(Fijo, r::HIERRO, [19, 6, 56], [21, 38, 70]);
+    l.caja(Fijo, r::CLARO, [-19, 46, -78], [19, 48, 78]);
+    for x in [-14, 10] {
+        l.caja(Fijo, r::CLARO, [x, 10, 80], [x + 4, 14, 82]);
+    }
+    ruedas4(&mut l, 18, [-52, 58], 7);
+    l.armar("ómnibus")
+}
+
+/// Surtidor de nafta (1,9 m): columna roja con el reloj, el globo blanco arriba y la manguera.
+fn surtidor() -> Modelo {
+    let mut l = Lienzo::new([-7, 0, -5], [8, 32, 5]);
+    l.caja(Fijo, r::CAPA, [-6, 0, -4], [6, 24, 4]);
+    l.caja(Fijo, r::CLARO, [-4, 14, 4], [4, 21, 5]);
+    l.caja(Fijo, r::HIERRO, [-6, 24, -4], [6, 25, 4]);
+    l.cilindro_y(Fijo, r::CLARO, [0, 0], 4.0, [25, 31]);
+    l.caja(Fijo, r::HIERRO, [6, 6, -1], [8, 20, 1]);
+    l.armar("surtidor")
 }
