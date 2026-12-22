@@ -10,6 +10,16 @@ Cómo numerar (mientras el juego esté en desarrollo, 0.x):
 - **0.X.Y**: arreglos y ajustes sobre la anterior (subir Y).
 - Cada versión que se manda a probar se anota acá y lleva una etiqueta de git `vX.Y.Z`.
 
+## v0.14.0 (2026-12-22)
+- **Estilo «Maqueta»** (por defecto; en Opciones se puede volver a «Realista», el aspecto de
+  v0.13.1): paleta más limpia, sol cálido, sombras suaves, menos ruido a lo lejos, nubes,
+  espuma en la orilla y desenfoque de maqueta. Diseño de las fases siguientes (interfaz y
+  jugabilidad) en `docs/sistemas/estilo-maqueta.md`.
+- **Época 4, Art Déco y la Rambla:** paso desde la época de la inmigración (el Crac y la
+  decisión de la costanera), kit art déco, rambla por tramos, autos y ómnibus.
+- No incluye el resto de la época 3 ni los pendientes chicos (parches sin verificar en
+  `docs/pendiente/`).
+
 ## v0.13.1 (2026-11-25)
 **Arreglo de los tirones y FPS inestables de la v0.13.0:**
 - Las rampas de las calles en pendiente se armaban en el hilo principal (hasta 105–345 ms en
