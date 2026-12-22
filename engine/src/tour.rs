@@ -208,6 +208,9 @@ pub fn city_steps() -> Vec<Act> {
     if std::env::var("MOTOR_SOLO_ARQ").is_ok() {
         return pasos_solo_arquitectura();
     }
+    if std::env::var("MOTOR_EPOCA4").is_ok() {
+        return pasos_epoca4(); // [epoca4]
+    }
     if std::env::var("MOTOR_EPOCA3").is_ok() {
         return pasos_epoca3(); // [epoca3]
     }
@@ -743,7 +746,8 @@ fn pasos_banco_juego() -> Vec<Act> {
         Game("unir los pedazos del damero", d::unir_calles),
         Game("vecinos y vehículos", d::vecinos),
     ];
-    let epoca3 = std::env::var("MOTOR_BANCO_JUEGO").is_ok_and(|x| x == "3");
+    let epoca3 = std::env::var("MOTOR_BANCO_JUEGO").is_ok_and(|x| x == "3" || x == "4"); // [epoca4]
+    let epoca4 = std::env::var("MOTOR_BANCO_JUEGO").is_ok_and(|x| x == "4");
     if !epoca3 {
         v.extend([CamFn(|s| d::calle_concurrida(s, 38.0, 30.0)), WaitIdle("calle concurrida"), MedirJuego("época 1")]);
         return v;
@@ -765,6 +769,22 @@ fn pasos_banco_juego() -> Vec<Act> {
         WaitIdle("calle concurrida"),
         MedirJuego("época 3"),
     ]);
+    // [epoca4] Con `MOTOR_BANCO_JUEGO=4`, también la ciudad de la época 4 (rambla, autos).
+    if epoca4 {
+        use crate::city::game_demo4 as d4;
+        v.extend([
+            Game("pasar a la época del Art Déco", d4::pasar),
+            Game("la rambla, tramo por tramo", d4::rambla),
+            Game("gran edificio, cine, estaciones y hotel", d4::servicios),
+            Game("renta frente a la rambla", d4::zonificar),
+            Game("dos años de época 4", d4::crecer),
+            Game("vecinos y vehículos", d::vecinos),
+            Hour(10.5),
+            CamFn(|s| d::calle_concurrida(s, 38.0, 30.0)),
+            WaitIdle("calle concurrida"),
+            MedirJuego("época 4"),
+        ]);
+    }
     v
 }
 
@@ -818,6 +838,130 @@ fn pasos_estilo(epoca3: bool) -> Vec<Act> {
         pasos.extend([Hour(hora), Cam(cam), Estilo(Realista), WaitIdle(antes), Shot(antes), Estilo(Maqueta), Shot(despues)]);
     }
     pasos
+}
+
+// [epoca4]
+/// Recorrido de la época 4, Art Déco y Rambla (`MOTOR_EPOCA4=1`): la ciudad de las tres
+/// demostraciones anteriores (sin capturas), el paso a la época 4 con la rambla de paseo
+/// amplio, los tramos de la rambla, el gran edificio, el cine, las estaciones de servicio y de
+/// ómnibus, el hotel de la rambla, dos años de crecimiento, calles de muestra con el kit de la
+/// época, autos y ómnibus, capturas de día y de noche, y guardar y cargar.
+fn pasos_epoca4() -> Vec<Act> {
+    use crate::city::game_demo as d;
+    use crate::city::game_demo2 as d2;
+    use crate::city::game_demo3 as d3;
+    use crate::city::game_demo4 as d4;
+    use crate::city::services::Kind;
+    use Act::*;
+    let c = d::PLAZA;
+    vec![
+        Cam([c.x, c.y, 700.0, 200.0, 45.0]),
+        Hour(10.5),
+        Game("fundar la plaza", d::found),
+        Game("damero", d::grid),
+        Game("calle curva", d::curve),
+        Game("zonificar", d::zone),
+        Game("servicios, puerto, muralla y campo", d::servicios),
+        Game("escuelas, salud, seguridad y saneamiento", d::barrio),
+        Game("crecer 60 meses", d::grow),
+        Game("iglesia matriz", d::iglesia),
+        Game("pasar a la Ciudad Nueva", d2::pasar),
+        Game("ensanche sobre el ejido", d2::ensanche),
+        Game("zonificar el ensanche", d2::zonificar),
+        Game("usina de gas, teatro, agua corriente y colector", d2::servicios),
+        Game("cuatro años de Ciudad Nueva", d2::crecer),
+        Game("pasar a la época de la inmigración", d3::pasar),
+        Game("estación, usina eléctrica, tranvías, hotel de inmigrantes y puerto", d3::servicios),
+        Game("barrio de fábricas", d3::zonificar),
+        Game("cuatro años de inmigración", d3::crecer),
+        Hour(10.0),
+        Cam([c.x + 60.0, c.y + 40.0, 620.0, 215.0, 42.0]),
+        WaitIdle("la ciudad de la inmigración"),
+        Shot("epoca4-00-inmigracion"),
+        Game("pasar a la época del Art Déco", d4::pasar),
+        UiShot("epoca4-ui-resumen", |s, u| ui_detail(s, u, ui::Detail::Epoca(1))),
+        Game("la rambla, tramo por tramo", d4::rambla),
+        Game("gran edificio, cine, estaciones y hotel", d4::servicios),
+        Game("renta frente a la rambla", d4::zonificar),
+        Game("dos años de época 4", d4::crecer),
+        Game("calles de muestra de la época 4", d4::muestras),
+        Game("medir los edificios de los solares", d::medir),
+        Game("vecinos y vehículos", d::vecinos),
+        Hour(10.0),
+        Hour(10.0),
+        Cam([c.x + 60.0, c.y + 40.0, 620.0, 215.0, 42.0]),
+        WaitIdle("la ciudad del Art Déco"),
+        Shot("epoca4-01-general"),
+        Hour(10.0),
+        CamFn(|s| d4::view_rambla(s, 0.35, 110.0, 35.0, 24.0)),
+        WaitIdle("la rambla"),
+        Shot("epoca4-02-rambla"),
+        Hour(10.0),
+        CamFn(|s| d4::view_rambla(s, 0.6, 32.0, 70.0, 14.0)),
+        WaitIdle("el paseo de la rambla"),
+        Shot("epoca4-03-paseo"),
+        Hour(10.0),
+        CamFn(|_| d4::view_muestra(0, 21.0, 45.0, 50.0, 24.0)),
+        WaitIdle("apartamentos art déco"),
+        Shot("epoca4-04-apartamentos"),
+        Hour(10.0),
+        CamFn(|_| d4::view_muestra(1, 21.0, 90.0, 50.0, 22.0)),
+        WaitIdle("edificios en altura"),
+        Shot("epoca4-05-altura"),
+        Hour(10.0),
+        CamFn(|_| d4::view_muestra(2, 18.0, 40.0, 45.0, 28.0)),
+        WaitIdle("chalets y racionalistas"),
+        Shot("epoca4-06-chalets"),
+        Hour(10.0),
+        CamFn(|_| d4::view_muestra(3, 18.0, 40.0, 45.0, 24.0)),
+        WaitIdle("comercios y garajes"),
+        Shot("epoca4-07-garajes"),
+        Hour(10.0),
+        CamFn(|_| d4::view_muestra(4, 21.0, 60.0, 50.0, 30.0)),
+        WaitIdle("fábricas nacionales"),
+        Shot("epoca4-08-fabricas"),
+        Hour(10.0),
+        CamFn(|s| d2::view_servicio(s, Kind::GranEdificio, 190.0, 18.0)),
+        WaitIdle("gran edificio"),
+        Shot("epoca4-09-gran-edificio"),
+        Hour(10.0),
+        CamFn(|s| d2::view_servicio(s, Kind::Cine, 60.0, 24.0)),
+        WaitIdle("cine"),
+        Shot("epoca4-10-cine"),
+        Hour(10.0),
+        CamFn(|s| d2::view_servicio(s, Kind::EstacionServicio, 45.0, 28.0)),
+        WaitIdle("estación de servicio"),
+        Shot("epoca4-11-estacion-servicio"),
+        Hour(10.0),
+        CamFn(|s| d2::view_servicio(s, Kind::EstacionOmnibus, 60.0, 28.0)),
+        WaitIdle("estación de ómnibus"),
+        Shot("epoca4-12-estacion-omnibus"),
+        Hour(10.0),
+        CamFn(|s| d2::view_servicio(s, Kind::HotelRambla, 70.0, 22.0)),
+        WaitIdle("hotel de la rambla"),
+        Shot("epoca4-13-hotel"),
+        Hour(10.0),
+        CamFn(|s| d4::view_motor(s, 16.0, 22.0)),
+        WaitIdle("autos y ómnibus"),
+        Shot("epoca4-14-autos"),
+        // De noche: las farolas de la rambla y el faro del gran edificio.
+        Hour(21.5),
+        Hour(21.5),
+        CamFn(|s| d4::view_rambla(s, 0.4, 110.0, 30.0, 20.0)),
+        WaitIdle("la rambla de noche"),
+        Shot("epoca4-15-noche-rambla"),
+        Hour(21.5),
+        Cam([c.x + 60.0, c.y + 40.0, 620.0, 215.0, 42.0]),
+        WaitIdle("la ciudad de noche"),
+        Shot("epoca4-16-noche-general"),
+        Hour(10.5),
+        UiShot("epoca4-ui-epoca", |s, u| ui_detail(s, u, ui::Detail::Epoca(0))),
+        UiShot("epoca4-ui-servicios-otros", |s, u| ui_grupo(s, u, crate::city::services::Grupo::Otros)),
+        Cam([c.x + 60.0, c.y + 40.0, 620.0, 215.0, 42.0]),
+        SaveLoad("guardar y cargar la ciudad del Art Déco"),
+        WaitIdle("época 4 cargada"),
+        Shot("epoca4-17-cargada"),
+    ]
 }
 
 fn pasos_epoca3() -> Vec<Act> {

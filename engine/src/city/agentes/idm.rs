@@ -20,6 +20,11 @@ pub enum Tipo {
     /// Arreo de ganado (una tropa con sus troperos a caballo): ocupa toda la calzada, nadie lo
     /// adelanta; su largo depende de las cabezas (ver `Agente::largo`).
     Arreo,
+    /// [epoca4] Automóvil (época 4): por las mismas calles, más rápido. Todavía sin carriles
+    /// ni adelantamiento propio: sigue al de adelante como cualquier vehículo.
+    Auto,
+    /// [epoca4] Ómnibus de línea (época 4): largo, arranca y frena despacio.
+    Omnibus,
 }
 
 /// Parámetros del IDM: velocidad deseada `v0` (m/s), aceleración `a` y frenada cómoda `b`
@@ -35,7 +40,7 @@ pub struct Params {
 }
 
 impl Tipo {
-    pub const TODOS: [Tipo; 5] = [Tipo::APie, Tipo::Jinete, Tipo::Carreta, Tipo::Carro, Tipo::Arreo];
+    pub const TODOS: [Tipo; 7] = [Tipo::APie, Tipo::Jinete, Tipo::Carreta, Tipo::Carro, Tipo::Arreo, Tipo::Auto, Tipo::Omnibus]; // [epoca4]
 
     /// Valores de la época colonial (tabla de `docs/sistemas/agentes-y-conduccion.md`).
     pub fn params(self) -> Params {
@@ -46,6 +51,10 @@ impl Tipo {
             Tipo::Carro => Params { v0: 2.0, a: 0.6, b: 1.2, t: 1.8, s0: 2.5, largo: 5.0 },
             // 3 km/h (datos de tropas); el largo es el de la punta: el resto lo pone cada tropa.
             Tipo::Arreo => Params { v0: 0.83, a: 0.3, b: 0.8, t: 2.0, s0: 3.0, largo: 6.0 },
+            // [epoca4] 30 km/h por la ciudad y 25 km/h el ómnibus [E]; el largo, el de un sedán
+            // de los años 30 (unos 4,3 m) y el de un ómnibus urbano de unos 10 m [E].
+            Tipo::Auto => Params { v0: 8.3, a: 1.4, b: 2.5, t: 1.4, s0: 2.0, largo: 4.3 },
+            Tipo::Omnibus => Params { v0: 6.9, a: 0.9, b: 1.8, t: 1.6, s0: 2.5, largo: 10.0 },
         }
     }
     pub fn vehiculo(self) -> bool {
@@ -58,6 +67,8 @@ impl Tipo {
             Tipo::Carreta => "en carreta de bueyes",
             Tipo::Carro => "en carro",
             Tipo::Arreo => "arreando la tropa",
+            Tipo::Auto => "en auto",
+            Tipo::Omnibus => "en ómnibus",
         }
     }
     /// "3 carretas", "1 jinete", "5 a pie".
@@ -68,6 +79,8 @@ impl Tipo {
             Tipo::Carreta => ("carreta", "carretas"),
             Tipo::Carro => ("carro", "carros"),
             Tipo::Arreo => ("arreo", "arreos"),
+            Tipo::Auto => ("auto", "autos"),
+            Tipo::Omnibus => ("ómnibus", "ómnibus"),
         };
         format!("{n} {}", if n == 1 { uno } else { varios })
     }

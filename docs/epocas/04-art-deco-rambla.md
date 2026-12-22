@@ -168,3 +168,45 @@ Duración objetivo: entre 5 y 8 horas.
 1. ¿El campeonato es un evento obligatorio o una oportunidad que el jugador puede rechazar?
 2. ¿Las empresas públicas son una política reversible o una decisión de una sola vez?
 3. ¿Hasta dónde se puede ganar tierra al río y con qué costo ambiental?
+
+---
+
+## 14. Qué está en el motor (en desarrollo)
+
+Código: `engine/src/city/epocas/epoca4.rs` (paso de época, el Crac, la costanera, turismo,
+autos y ómnibus por día), `city/epocas/rambla.rs` (trazado y tramos de la rambla),
+`structures/epoca4.rs` (kit de vóxeles), `agentes/idm.rs` y `agentes/mod.rs` (autos y
+ómnibus), `ui/epocas.rs` y `ui/services.rs`. Fuentes y marcas [F]/[E]:
+[../sistemas/arquitectura-epoca4.md](../sistemas/arquitectura-epoca4.md).
+
+**Paso de época.** Desde la Inmigración: 5.000 habitantes, puerto moderno, usina eléctrica,
+agua corriente y el acontecimiento del **Crac de los mercados de ultramar** (modo fiel: entre
+1929 y 1930; historia alternativa: con el puerto moderno y 4.000 habitantes, 1 en 36 por mes).
+Sus secuelas bajan las llegadas a ×0,6 durante 36 meses. La decisión, para siempre, es el
+**trazado de la costanera**: paseo amplio (bancos, palmeras, escalinatas; valor y turismo
+×1,3) o avenida rápida (más autos y ómnibus; ×0,8). Resumen y crónica como en las épocas
+anteriores.
+
+**La rambla.** Al pasar se traza por la orilla más cercana a la plaza, con el eje a 26 m del
+agua, y se parte en tramos de 350 m (hasta 2,1 km). Cada tramo cuesta 35.000 pesos y tarda 10
+meses; terminado, la calzada entra a la red de calles (borra los solares que pisa) y del lado
+del agua quedan el paseo de baldosas rosadas, la baranda, el muro, la escollera y las farolas
+de dos brazos cada 30 m, que alumbran de noche.
+
+**Casas.** Chalets de barrio jardín y casas racionalistas en las afueras; casas de
+apartamentos art déco con la ochava curva y balcones corridos; edificios en altura con
+terrazas y torre-mirador (frente a la rambla, siempre); garajes; fábricas nacionales.
+
+**Servicios.** Gran edificio de la plaza (uno, a menos de 500 m de la plaza, unos 90 m al
+faro), cine, estación de servicio, estación de ómnibus y hotel de la rambla (cobra turismo:
+80 pesos por mes más 60 por tramo abierto, la mitad si la playa está sucia).
+
+**Autos y ómnibus** como agentes por la red de calles, con el mismo modelo de conducción que
+los carros; sin carriles todavía.
+
+**Falta:** carriles y paradas, el estadio y el campeonato, la usina del estado y las empresas
+públicas, los liceos, la playa como recurso, los acontecimientos de la época (guerras lejanas,
+el fin del auge), los tramos de la rambla en obra a la vista y la transición a la época 5.
+
+Recorrido: `MOTOR_EPOCA4=1 motor --demo-ciudad <dir>` (pasa por la época 3, fuerza el paso,
+abre los tramos de la rambla, pone los servicios, deja crecer 24 meses y guarda y carga).

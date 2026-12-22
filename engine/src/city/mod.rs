@@ -18,6 +18,7 @@ pub mod game;
 pub mod game_demo;
 pub mod game_demo2;
 pub mod game_demo3; // [epoca3]
+pub mod game_demo4; // [epoca4]
 pub mod game_demo_ia; // [ia]
 pub mod lots;
 pub mod materiales;
@@ -226,6 +227,8 @@ fn builder_for(kind: ZoneKind, density: lots::Density, level: u8, seed: u64, tec
         (ZoneKind::Comercial, _) if ctx.puerto && pick < 40 => &colonial::deposito,
         (ZoneKind::Comercial, _) if density == Alta || pick < 45 => &colonial::recova,
         (ZoneKind::Comercial, _) => &colonial::almacen,
+        // [epoca4] Fábricas nacionales de hormigón (la industria de sustitución).
+        (ZoneKind::Industrial, 2..) if ctx.epoca >= 3 && pick < 50 => &crate::structures::epoca4::fabrica_nacional,
         // [epoca3] Fábricas de ladrillo con chimenea y galpones de chapa.
         (ZoneKind::Industrial, 2..) if ctx.epoca >= 2 && pick < 70 => &crate::structures::epoca3::fabrica,
         (ZoneKind::Industrial, 2..) if ctx.epoca >= 2 => &crate::structures::epoca3::galpon_chapa,
@@ -772,7 +775,7 @@ impl City {
         if self.agentes.firma_muralla() != firma {
             self.agentes.set_muralla(firma, self.muralla_trazada(), self.portones_terminados());
         }
-        let ctx = agentes::Contexto { poblacion: self.poblacion.fundada.then_some(&self.poblacion), servicios: Some(&self.services), dias_de_lluvia: self.climate.last.rain_days, epidemia: self.services.epidemic.active() };
+        let ctx = agentes::Contexto { poblacion: self.poblacion.fundada.then_some(&self.poblacion), servicios: Some(&self.services), dias_de_lluvia: self.climate.last.rain_days, epidemia: self.services.epidemic.active(), motor: self.motor_por_dia() }; // [epoca4]
         self.agentes.tick_con(t, &self.net, &self.lots, self.plaza, &ctx, dt);
     }
 
@@ -922,7 +925,7 @@ impl City {
         // Los barcos (con sus pobladores) los trae el puerto (`services::port`).
         // La gente que ya vive en la ciudad cuenta cómo le va: su felicidad atrae o espanta.
         let animo = if self.poblacion.fundada { (0.75 + 0.5 * self.poblacion.stats.felicidad).clamp(0.8, 1.15) } else { 1.0 };
-        let factor = self.economy.arrivals_factor() * work * self.services.attraction() * animo * self.factor_inmigracion(); // [epoca3] oleadas
+        let factor = self.economy.arrivals_factor() * work * self.services.attraction() * animo * self.factor_inmigracion() * self.factor_epoca4(); // [epoca3] oleadas [epoca4] secuelas del Crac
         let arrivals = ((4.0 + pop as f32 * 0.03) * factor) as i32;
         // Clima del mes: cosechas, pasturas, sequía y el caudal de los ríos.
         let (weather, cnews) = self.climate.month_tick(self.month % 12);

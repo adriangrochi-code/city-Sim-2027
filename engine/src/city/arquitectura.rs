@@ -149,8 +149,8 @@ impl City {
         let origen = origen.unwrap_or_else(|| origen_probable_en(self.epoca.actual, anio, l.seed));
         let puerto = self.services.port.pier.as_ref().is_some_and(|p| p.land.distance(l.c) < 350.0);
         // Lo que se levanta desde la Ciudad Nueva usa el kit de la época 2.
-        let epoca = u8::from(self.en_epoca(Epoca::CiudadNueva)) + u8::from(self.en_epoca(Epoca::Inmigracion)); // [epoca3]
-        Contexto { anio, clase, esquina: self.esquina_de(l), lugar: self.lugar_de(l.c), puerto, giro: 0, tradicion: tradicion_de(origen).indice(), epoca, reforma: 0, antes: 0, conventillo: 0 }
+        let epoca = u8::from(self.en_epoca(Epoca::CiudadNueva)) + u8::from(self.en_epoca(Epoca::Inmigracion)) + u8::from(self.en_epoca(Epoca::ArtDeco)); // [epoca3] [epoca4]
+        Contexto { anio, clase, esquina: self.esquina_de(l), lugar: self.lugar_de(l.c), puerto, giro: 0, tradicion: tradicion_de(origen).indice(), epoca, reforma: 0, antes: 0, conventillo: 0, costa: self.frente_rambla(l.c) } // [epoca4]
     }
 
     /// Estilos de las casas vecinas sobre la misma calle (a un solar de distancia).

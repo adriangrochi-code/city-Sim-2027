@@ -19,6 +19,10 @@ pub enum Act {
     Pasar3(crate::city::epocas::epoca3::Ferrocarril),
     /// [epoca3] Inspeccionar los conventillos (o dejar de hacerlo).
     Inspeccion,
+    /// [epoca4] Pasar a la época 4 con la decisión de la costanera.
+    Pasar4(crate::city::epocas::epoca4::Costanera),
+    /// [epoca4] Empezar el tramo siguiente de la rambla.
+    Tramo,
     Ensanche,
     Reforma(u32, Reforma),
     ResumenVisto,
@@ -29,6 +33,8 @@ pub fn apply(a: Act, game: &mut Game) {
         Act::Pasar(m) => game.orders.push(Order::PasarEpoca(m)),
         Act::Pasar3(fc) => game.orders.push(Order::PasarEpoca3(fc)),
         Act::Inspeccion => game.city.epoca.inspeccion = !game.city.epoca.inspeccion,
+        Act::Pasar4(c) => game.orders.push(Order::PasarEpoca4(c)), // [epoca4]
+        Act::Tramo => game.orders.push(Order::TramoRambla),         // [epoca4]
         Act::Ensanche => {
             if game.city.en_epoca(Epoca::CiudadNueva) {
                 game.tool = Tool::Ensanche;
@@ -138,6 +144,29 @@ fn actual(ui: &mut egui::Ui, game: &Game, acts: &mut Vec<UiAction>) {
                 acts.push(UiAction::Epoca(Act::Inspeccion));
             }
         }
+        // [epoca4]
+        Epoca::ArtDeco => {
+            ui.label(RichText::new("Después del Crac, obra pública: la rambla junto al agua, edificios de renta art déco, chalets, cines, garajes y estaciones de servicio. Por las calles ya andan autos y ómnibus.").small());
+            ui.add_space(4.0);
+            super::section(ui, "Lo de esta época");
+            let r = &c.epoca.rambla;
+            let [autos, omnibus] = c.motor_por_dia();
+            egui::Grid::new("ep4").num_columns(2).spacing(vec2(12.0, 2.0)).show(ui, |ui| {
+                super::kv(ui, "Costanera", c.epoca.costanera.map_or("—".to_string(), |k| k.nombre().to_string()), theme::INK);
+                super::kv(ui, "Rambla", format!("{} de {} tramos ({:.1} de {:.1} km)", r.hechos(), r.tramos.len(), r.metros_hechos() / 1000.0, r.largo() / 1000.0), theme::INK);
+                if let Some(i) = r.en_obra() {
+                    super::kv(ui, "En obra", format!("tramo {} ({}%)", i + 1, (r.tramos[i].avance * 100.0).round() as i32), theme::INK);
+                }
+                super::kv(ui, "Turismo por mes", format!("{} pesos{}", c.turismo(), if c.playa_sucia() { " (playa sucia)" } else { "" }), theme::INK);
+                super::kv(ui, "Autos / ómnibus por día", format!("{autos} / {omnibus}"), theme::INK);
+            });
+            let txt = format!("Empezar el tramo siguiente de la rambla ({} pesos, {} meses)", fmt_thousands(crate::city::epocas::rambla::COSTO_TRAMO), crate::city::epocas::rambla::MESES_TRAMO);
+            let problema = c.problema_tramo();
+            let b = ui.add_enabled(problema.is_none(), egui::Button::new(RichText::new(txt).small()));
+            if b.on_disabled_hover_text(problema.unwrap_or_default()).clicked() {
+                acts.push(UiAction::Epoca(Act::Tramo));
+            }
+        }
         _ => {
             ui.label(RichText::new("La muralla cae y la ciudad respira: ensanche sobre el ejido, gas, teatro, agua corriente y colectores. Las casas viejas se modernizan de a poco.").small());
             ui.add_space(4.0);
@@ -159,7 +188,27 @@ fn actual(ui: &mut egui::Ui, game: &Game, acts: &mut Vec<UiAction>) {
     }
     if c.epoca_siguiente().is_none() {
         ui.add_space(4.0);
-        ui.label(RichText::new("La época siguiente (Art Déco y Rambla) todavía no se juega en el motor.").small().color(theme::INK_SOFT));
+        ui.label(RichText::new("La época siguiente (la ciudad moderna) todavía no se juega en el motor.").small().color(theme::INK_SOFT));
+        return;
+    }
+    // [epoca4] De la inmigración al Art Déco: la decisión de la costanera.
+    if e == Epoca::Inmigracion {
+        super::section(ui, "Requisitos para la época del Art Déco");
+        for r in c.requisitos_epoca() {
+            ui.label(RichText::new(format!("{} {}", if r.cumplido { "✔" } else { "·" }, r.texto)).small().color(if r.cumplido { theme::GOOD } else { theme::INK }));
+        }
+        ui.add_space(4.0);
+        super::section(ui, "El trazado de la costanera");
+        let listo = c.puede_pasar_epoca();
+        for k in crate::city::epocas::epoca4::Costanera::ALL {
+            ui.horizontal_wrapped(|ui| {
+                let b = ui.add_enabled(listo, egui::Button::new(RichText::new(k.nombre()).small()));
+                if b.on_hover_text(k.desc()).on_disabled_hover_text("Faltan requisitos").clicked() {
+                    acts.push(UiAction::Epoca(Act::Pasar4(k)));
+                }
+            });
+        }
+        ui.label(RichText::new("Al pasar: edificios de renta art déco con ochava curva, chalets y casas racionalistas, garajes, fábricas nacionales, el gran edificio, cines, estaciones de servicio y de ómnibus, hoteles y la rambla por tramos.").small().color(theme::INK_SOFT));
         return;
     }
     // [epoca3] De la Ciudad Nueva a la inmigración: la decisión del ferrocarril.

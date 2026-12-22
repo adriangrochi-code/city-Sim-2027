@@ -26,11 +26,15 @@
 
 pub mod ensanche;
 pub mod epoca3; // [epoca3]
+pub mod epoca4; // [epoca4]
 pub mod redes;
+pub mod rambla; // [epoca4]
 pub mod rehabilitar;
 pub mod tranvias; // [epoca3]
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_epoca4; // [epoca4]
 
 use super::poblacion::Epoca;
 use super::{City, START_YEAR};
@@ -146,6 +150,22 @@ pub struct EstadoEpoca {
     /// Ya se avisó que se puede pasar a la época 3.
     #[serde(default)]
     pub avisada3: bool,
+    // --- [epoca4] Época 4, Art Déco y Rambla (las partidas viejas no lo tienen) -----------
+    /// Mes del Crac de los mercados de ultramar (el acontecimiento del paso a la época 4).
+    #[serde(default)]
+    pub crac: Option<u32>,
+    /// Fin de las secuelas del Crac (mes).
+    #[serde(default)]
+    pub secuelas_hasta: Option<u32>,
+    /// Lo que se decidió con la costanera.
+    #[serde(default)]
+    pub costanera: Option<epoca4::Costanera>,
+    /// La rambla: trazado y tramos.
+    #[serde(default)]
+    pub rambla: rambla::Rambla,
+    /// Ya se avisó que se puede pasar a la época 4.
+    #[serde(default)]
+    pub avisada4: bool,
 }
 
 /// Un requisito para pasar de época.
@@ -179,6 +199,7 @@ impl City {
         match self.epoca.actual {
             Epoca::Colonial => Some(Epoca::CiudadNueva),
             Epoca::CiudadNueva => Some(Epoca::Inmigracion), // [epoca3]
+            Epoca::Inmigracion => Some(Epoca::ArtDeco), // [epoca4]
             _ => None,
         }
     }
@@ -204,7 +225,8 @@ impl City {
                 ]
             }
             Epoca::CiudadNueva => self.requisitos_epoca3(), // [epoca3]
-            _ => vec![Requisito { texto: "La época 4 (Art Déco y Rambla) todavía no se juega en el motor".into(), cumplido: false }],
+            Epoca::Inmigracion => self.requisitos_epoca4(), // [epoca4]
+            _ => vec![Requisito { texto: "La época 5 todavía no se juega en el motor".into(), cumplido: false }],
         }
     }
 
@@ -245,6 +267,15 @@ impl City {
         }
         if self.en_epoca(Epoca::Inmigracion) {
             news.extend(self.epoca3_mes(t, e));
+        }
+        // [epoca4] El Crac, el aviso de que se puede pasar a la época 4, la rambla y el turismo.
+        news.extend(self.crac_mes());
+        if self.epoca.actual == Epoca::Inmigracion && !self.epoca.avisada4 && self.puede_pasar_epoca() {
+            self.epoca.avisada4 = true;
+            news.push("La ciudad está lista para la época del Art Déco: decidí el trazado de la costanera en el panel de la época".into());
+        }
+        if self.en_epoca(Epoca::ArtDeco) {
+            news.extend(self.epoca4_mes(t, e));
         }
         news
     }
@@ -288,7 +319,8 @@ impl City {
         let Some(sig) = self.epoca_siguiente() else { return Err("No hay otra época jugable todavía".into()) };
         // [epoca3] A la época 3 se pasa con la decisión del ferrocarril (`pasar_epoca3`).
         if sig != Epoca::CiudadNueva {
-            return Err("A la época 3 se pasa decidiendo qué hacer con el ferrocarril".into());
+            // [epoca4] A la época 4, con la decisión de la costanera (`pasar_epoca4`).
+            return Err(if sig == Epoca::ArtDeco { "A la época 4 se pasa decidiendo el trazado de la costanera" } else { "A la época 3 se pasa decidiendo qué hacer con el ferrocarril" }.into());
         }
         if self.plaza.is_none() {
             return Err("Primero funda la plaza mayor".into());

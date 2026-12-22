@@ -60,6 +60,12 @@ fn icon_of(k: Kind) -> Icon {
         Kind::CocherasTranvia => Icon::Recta,
         Kind::HotelInmigrantes => Icon::Familia,
         Kind::PuertoModerno => Icon::Puerto,
+        // [epoca4]
+        Kind::GranEdificio => Icon::Valor,
+        Kind::Cine => Icon::Iglesia,
+        Kind::EstacionServicio => Icon::Produccion,
+        Kind::EstacionOmnibus => Icon::Calles,
+        Kind::HotelRambla => Icon::Familia,
     }
 }
 
@@ -176,6 +182,12 @@ pub fn group_cards(g: Grupo, game: &Game) -> Vec<Card> {
                 }
             }
             _ => {}
+        }
+    }
+    // [epoca4] Época 4: gran edificio, cines, estaciones de servicio y de ómnibus, hoteles.
+    if game.city.en_epoca(crate::city::poblacion::Epoca::ArtDeco) && g == Grupo::Otros {
+        for k in [Kind::GranEdificio, Kind::Cine, Kind::EstacionServicio, Kind::EstacionOmnibus, Kind::HotelRambla] {
+            v.push(place_card(game, k));
         }
     }
     v.extend(future_cards(g, game));
